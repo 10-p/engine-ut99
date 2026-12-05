@@ -8,15 +8,14 @@ device as `-UTGLRRENDERER` in its `targets/ut99/target.json`.
 
 ## Context
 
-- NSDLViewport gives UTGLR a WebGL 2 context on the worker (`-WEBGL=1`, or a browser without WebGL 2, gives
-  WebGL 1); gl4es's GLES2 calls run on either.
+- NSDLViewport gives UTGLR a WebGL 2 context on the worker; gl4es's GLES2 calls run on it.
 - SDL owns no context on the worker, so the fork points gl4es at `emscripten_webgl_get_proc_address` instead of SDL's
   loader, sets `LIBGL_ES=2`, `LIBGL_NOBANNER=1` and `LIBGL_USEVBO=0` (UTGLR feeds client-side arrays), then calls
   `initialize_gl4es()`. UTGLR resolves its entry points through `gl4es_GetProcAddress`.
 - UTGLR draws into framebuffer 0, which under `-sOFFSCREEN_FRAMEBUFFER` is Emscripten's single-sample emulated one. For
   antialiasing (`UseAA`, `NumAASamples`) the fork asks `ufront_backbuffer_samples` (`Source/UnrealTournament/
   msaa-backbuffer.js`) for a multisampled back buffer at Init and logs `AA: <n>x multisampled back buffer` or `AA:
-  off`. WebGL 1 has no multisampled renderbuffers.
+  off`.
 
 ## Fork behaviour under `__EMSCRIPTEN__`
 

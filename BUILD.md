@@ -103,9 +103,9 @@ system and the network transport at run time.
   (`-sOFFSCREENCANVASES_TO_PTHREAD`). NSDLViewport creates the WebGL context on that worker and presents each frame
   with `emscripten_webgl_commit_frame` (`-sOFFSCREEN_FRAMEBUFFER`); `offscreen-depth24.sh` rewrites the emitted
   loader so that framebuffer's depth is D24S8. A software frame goes to the canvas through a 2D context.
-- **WebGL.** Every GL device gets a WebGL 2 context; NOpenGLESDrv and UTGLR take WebGL 1 with `-WEBGL=1` or when the
-  browser has no WebGL 2. `Source/UnrealTournament/msaa-backbuffer.js` (`ufront_backbuffer_samples`) gives the devices
-  that draw into framebuffer 0 a multisampled back buffer.
+- **WebGL.** Every GL device gets a WebGL 2 context, and the link has no WebGL 1 (`-sMIN_WEBGL_VERSION=2`); without
+  WebGL 2 SoftDrv draws instead. `Source/UnrealTournament/msaa-backbuffer.js` (`ufront_backbuffer_samples`) gives
+  the devices that draw into framebuffer 0 a multisampled back buffer.
 - **Files.** WasmFS with a JS-implemented backend (`vendor/glue/wasmfs-shim.js`) forwards file operations to the host.
   `Config/System/web/{Default,DefUser}.ini` are preloaded into `/System`; the launcher `chdir`s there and
   `appBaseDir()` is the working directory.
@@ -229,7 +229,7 @@ system and the network transport at run time.
 - **Antialiasing.** XOpenGLDrv multisamples in framebuffers of its own (`UseAA`). NOpenGLESDrv (`NumAASamples`)
   and UTGLR (`UseAA`, `NumAASamples`) draw into framebuffer 0; on the web each asks `ufront_backbuffer_samples` for
   a multisampled back buffer at Init and logs `GLES2: antialiasing 4x (multisampled back buffer)` / `GLES2:
-  antialiasing off` (UTGLR: `AA: 4x multisampled back buffer` / `AA: off`). WebGL 1 has none.
+  antialiasing off` (UTGLR: `AA: 4x multisampled back buffer` / `AA: off`).
 - **Command line.** The launcher, UCC and Core's `GCmdLine` hold 4,096 characters; a token that does not fit is
   dropped whole, with a warning once the log is up.
 - **Files.** `FindFiles` matches as Windows' `FindFirstFile` does (`*`/`?` anywhere, case-insensitive, `*.*` is
