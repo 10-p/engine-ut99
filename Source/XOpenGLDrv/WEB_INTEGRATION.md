@@ -5,8 +5,8 @@ frontend lists it as `-XOPENGLRENDERER`). It needs WebGL 2.
 
 ## Context and link
 
-- NSDLViewport gives XOpenGLDrv a WebGL 2 (GLES 3.0) context on the worker; `-WEBGL=1` does not apply to it.
-- The launcher links with `-sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=1 -sGL_ENABLE_GET_PROC_ADDRESS=1` (the fork
+- NSDLViewport gives XOpenGLDrv a WebGL 2 (GLES 3.0) context on the worker, as it gives every GL device.
+- The launcher links with `-sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=2 -sGL_ENABLE_GET_PROC_ADDRESS=1` (the fork
   resolves its entry points through glad) and `-sFULL_ES2=1` (`Source/UnrealTournament/CMakeLists.txt`).
 
 ## The ES_WEBGL profile
