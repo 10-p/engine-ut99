@@ -63,6 +63,11 @@ endif()
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE UNREAL_EXPORTS UPACKAGE_NAME=${PROJECT_NAME})
 
+# UE_HAS_GL4ES: gl4es is linked (OpenGLDrv/UTGLR on a GLES context), so the launcher sets its environment from the ini.
+if(TARGET gl4es::GL)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE UE_HAS_GL4ES=1)
+endif()
+
 # Windows: OpenAL32.dll (cmake/OpenALMingw.cmake) goes beside the .exe, so the output directory is the
 # runnable set.
 if(OPENAL_MINGW_RUNTIME_DLL)
