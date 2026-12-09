@@ -98,11 +98,11 @@ if(EMSCRIPTEN)
     # __syscall_openat lets FetchFS open a file on demand; the frame wait (an EM_ASYNC_JS import) is in Asyncify's
     # default import list.
     "-sASYNCIFY_IMPORTS=['__syscall_openat']"
-    # One binary that creates a WebGL 2 context, or WebGL 1 with -WEBGL=1 or as a fallback (NSDLViewport).
+    # WebGL 2 only (NSDLViewport).
     # GL_ENABLE_GET_PROC_ADDRESS lets glad (XOpenGL) and gl4es (UTGLR) resolve entry points. FULL_ES2 is required
     # by UTGLR: gl4es emits client-side vertex arrays, which WebGL rejects, and FULL_ES2 emulates them.
     -sMAX_WEBGL_VERSION=2
-    -sMIN_WEBGL_VERSION=1
+    -sMIN_WEBGL_VERSION=2
     -sGL_ENABLE_GET_PROC_ADDRESS=1
     -sFULL_ES2=1
     -sUSE_SDL=2
