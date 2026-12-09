@@ -295,11 +295,9 @@ void UNSDLViewport::OpenWindow( PTRINT InParentWindow, UBOOL Temporary, INT NewX
 	UBOOL DoOpenGL=0;
 	UBOOL NoHard=ParseParam( appCmdLine(), "nohard" );
 	SDL_GLprofile GLProfile = SDL_GL_CONTEXT_PROFILE_COMPATIBILITY;
-	// The web and Android context's GLES major (2 = WebGL 1 / GLES 2, 3 = WebGL 2 / GLES 3): on the web every GL
-	// device gets WebGL 2; NOpenGLESDrv and OpenGLDrv/UTGLR take WebGL 1 with -WEBGL=1 or as a fallback,
-	// XOpenGLDrv never. On Android XOpenGLDrv gets GLES 3 and the others GLES 2. Set from the device name below.
+	// The web and Android context's GLES major (3 = WebGL 2 / GLES 3, 2 = GLES 2): on the web every GL device gets
+	// WebGL 2; on Android XOpenGLDrv gets GLES 3 and the others GLES 2. Set from the device name below.
 	INT WebGLESMajor = 2;
-	UBOOL XOpenGLDevice = 0; // needs WebGL 2, so it never falls back to WebGL 1
 
 	// Clamp invalid sizes – SDL textures can't be 0x0
 	// If no size specified, try to read from config
@@ -357,12 +355,9 @@ void UNSDLViewport::OpenWindow( PTRINT InParentWindow, UBOOL Temporary, INT NewX
 			WebGLESMajor = 3;
 #ifdef __EMSCRIPTEN__
 		// WebGL 2 for every GL device: NOpenGLESDrv's and gl4es's (OpenGLDrv/UTGLR) GLES2 calls run on it unchanged,
-		// and their antialiasing needs it (msaa-backbuffer.js). -WEBGL=1 asks for WebGL 1 for those two, and a browser
-		// without WebGL 2 gets it (below).
-		INT AskWebGL = 2;
-		XOpenGLDevice = DoOpenGL && Temp.InStr(TEXT("XOPENGL")) != INDEX_NONE;
+		// and their antialiasing needs it (msaa-backbuffer.js).
 		if( DoOpenGL )
-			WebGLESMajor = ( !XOpenGLDevice && Parse( appCmdLine(), TEXT("WEBGL="), AskWebGL ) && AskWebGL == 1 ) ? 2 : 3;
+			WebGLESMajor = 3;
 #endif
 	}
 
@@ -499,8 +494,8 @@ void UNSDLViewport::OpenWindow( PTRINT InParentWindow, UBOOL Temporary, INT NewX
 				// worker's own, so no GL call is proxied. SDL2 still owns the window and all input.
 				EmscriptenWebGLContextAttributes Attrs;
 				emscripten_webgl_init_context_attributes( &Attrs );
-				// WebGLESMajor is a GLES major; Emscripten counts WebGL versions (WebGL 1.0 == GLES2, 2.0 == GLES3).
-				Attrs.majorVersion              = WebGLESMajor - 1;
+				// WebGL 2 (GLES 3).
+				Attrs.majorVersion              = 2;
 				Attrs.minorVersion              = 0;
 				Attrs.alpha                     = 0;
 				Attrs.depth                     = 1;
@@ -511,18 +506,10 @@ void UNSDLViewport::OpenWindow( PTRINT InParentWindow, UBOOL Temporary, INT NewX
 				Attrs.explicitSwapControl       = 1;
 				Attrs.renderViaOffscreenBackBuffer = 1;
 				EMSCRIPTEN_WEBGL_CONTEXT_HANDLE WebGLCtx = emscripten_webgl_create_context( "#canvas", &Attrs );
-				if( WebGLCtx <= 0 && Attrs.majorVersion == 2 && !XOpenGLDevice )
-				{
-					// A browser without WebGL 2 still runs NOpenGLESDrv and UTGLR, without antialiasing.
-					debugf( NAME_Init, "No WebGL 2 context (handle %i): WebGL 1, without antialiasing", (INT)WebGLCtx );
-					Attrs.majorVersion = 1;
-					WebGLESMajor = 2;
-					WebGLCtx = emscripten_webgl_create_context( "#canvas", &Attrs );
-				}
 				if( WebGLCtx <= 0 )
 				{
-					// No WebGL for the configured device: SoftDrv draws through the canvas's 2D context instead.
-					debugf( NAME_Warning, "Could not create WebGL context on the worker (handle %i)", (INT)WebGLCtx );
+					// No WebGL 2 for the configured device: SoftDrv draws through the canvas's 2D context instead.
+					debugf( NAME_Warning, "Could not create WebGL context on the worker (handle %i): no WebGL 2", (INT)WebGLCtx );
 					if( !FallBackToSoftware() )
 						appErrorf( "Could not create WebGL context on the worker (handle %i)", (INT)WebGLCtx );
 					OpenWindow( InParentWindow, Temporary, NewX, NewY, OpenX, OpenY );
@@ -535,7 +522,7 @@ void UNSDLViewport::OpenWindow( PTRINT InParentWindow, UBOOL Temporary, INT NewX
 				// Kept in GLCtx, which the rest of the viewport tests for GL. XOpenGL adopts it through
 				// emscripten_webgl_get_current_context(), as it adopts the SDL context on other builds.
 				GLCtx = (SDL_GLContext)(intptr_t)WebGLCtx;
-				debugf( NAME_Init, "Created WebGL %i.0 context on the worker (handle %i)", (INT)(WebGLESMajor-1), (INT)WebGLCtx );
+				debugf( NAME_Init, "Created WebGL 2.0 context on the worker (handle %i)", (INT)WebGLCtx );
 #else
 				GLCtx = SDL_GL_CreateContext( hWnd );
 				if( !GLCtx )

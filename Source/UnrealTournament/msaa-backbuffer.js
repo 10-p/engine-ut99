@@ -10,8 +10,7 @@
 // offscreen-depth24.sh gives the single-sample one). Emscripten's own framebuffer becomes its resolve
 // target: the present blits the samples into it, then copies it to the canvas as before; a read of framebuffer 0
 // (readPixels, copyTex[Sub]Image2D: screenshots, save thumbnails) resolves first and reads the resolve. n < 2 puts
-// Emscripten's framebuffer back. Returns the samples in use: 0 when off, on WebGL 1 (no multisampled renderbuffers)
-// or without an emulated framebuffer.
+// Emscripten's framebuffer back. Returns the samples in use: 0 when off or without an emulated framebuffer.
 mergeInto(LibraryManager.library, {
   $ufrontMsaa__deps: ['$GL'],
   $ufrontMsaa__postset: 'ufrontMsaa.install();',
@@ -99,7 +98,7 @@ mergeInto(LibraryManager.library, {
     },
 
     set(context, samples) {
-      if (!context || !context.defaultFbo || context.version < 2) return 0;
+      if (!context || !context.defaultFbo) return 0;
       var gl = context.GLctx, m = context.ufrontMsaa;
       samples = Math.min(samples | 0, gl.getParameter(0x8D57 /*GL_MAX_SAMPLES*/) | 0);
       var bound = gl.getParameter(0x8CA6 /*GL_DRAW_FRAMEBUFFER_BINDING*/);

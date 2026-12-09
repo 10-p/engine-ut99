@@ -4,8 +4,8 @@
 # Under -sOFFSCREEN_FRAMEBUFFER Emscripten allocates the depth of its framebuffer 0 (libwebgl.js
 # createOffscreenFramebuffer / resizeOffscreenFramebuffer) as GL_DEPTH_COMPONENT16 whatever the context asks
 # for, which z-fights at mid distance for the render devices that draw into it (NOpenGLESDrv, UTGLR; XOpenGL
-# owns its FBO). This rewrites the emitted loader to a DEPTH_STENCIL renderbuffer (D24S8; valid on WebGL 1
-# and 2) on the DEPTH_STENCIL_ATTACHMENT. The literals are GL enums in decimal, as the loader spells them; the
+# owns its FBO). This rewrites the emitted loader to a DEPTH_STENCIL renderbuffer (D24S8) on the
+# DEPTH_STENCIL_ATTACHMENT. The literals are GL enums in decimal, as the loader spells them; the
 # rewrite counts are checked, so a toolchain change fails the build. Run POST_BUILD by the launcher target.
 set -eu
 f="$1"
