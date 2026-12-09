@@ -316,7 +316,9 @@ before SDL starts `SDL_main`, and the launcher (`MainActivity`) chooses which fo
 - gl4es, UTGLR's GL layer, starts without a precompiled-shader archive (`LIBGL_NOPSA`: nothing is written into the
   home folder), and on the Android emulator (`ro.kernel.qemu` 1, or `ro.hardware` goldfish or ranchu) with
   `LIBGL_NOBGRA`, so gl4es swizzles BGRA uploads itself (`OpenGLDrv: Android emulator detected -> LIBGL_NOBGRA=1` in
-  the log). `Source/UnrealTournament/Src/Launch.cpp` sets both before the render device starts.
+  the log). `Source/UnrealTournament/Src/Launch.cpp` sets both before the render device starts, and on every gl4es
+  build `LIBGL_ASYNCPROGRAMS` from `[OpenGLDrv.OpenGLRenderDevice] AsyncShaders` (False when absent;
+  `Source/OpenGLDrv/WEB-INTEGRATION.md`).
 
 Controls: a pad through NSDLDrv's game-controller path (`UseJoystick`, the pad layout of `DefUser.ini`; a trigger
 that sends only its L2 or R2 key, which SDL maps to no trigger, is pulled all the way while the key is down; in the
