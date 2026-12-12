@@ -3667,8 +3667,11 @@ void UObject::CacheDrivers( UBOOL ForceRefresh )
 				UfrontSortLikeNTFS( Files );	// Windows' order, on every file system
 				for( INT j=0; j<Files.Num(); j++ )
 				{
-					// Each file is read from the base directory, in the language's localization first.
-					FString Stem = FString(appBaseDir()) + Files(j).Left( Files(j).Len() - 4 );
+					// Each file is read from the base directory, or from its Paths folder when the base
+					// directory lacks it, in the language's localization first.
+					FString Name = Files(j).Left( Files(j).Len() - 4 );
+					const TCHAR* Outside = appLocalizationStem( *Name );
+					FString Stem = FString(appBaseDir()) + (Outside ? Outside : *Name);
 					UBOOL Success = GConfig->GetSection( TEXT("Public"), Buffer, ARRAY_COUNT(Buffer), *(Stem + TEXT(".") + UObject::GetLanguage()) );
 					if( !Success )
 						Success = GConfig->GetSection( TEXT("Public"), Buffer, ARRAY_COUNT(Buffer), *(Stem + TEXT(".int")) );
