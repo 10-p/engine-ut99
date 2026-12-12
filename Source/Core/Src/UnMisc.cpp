@@ -1329,6 +1329,72 @@ CORE_API FString appFormat( FString Src, const TMultiMap<FString,FString>& Map )
 	Localization.
 ----------------------------------------------------------------------------*/
 
+//
+// Packages whose .int is in a Paths folder (a conversion's own System folder) and not in the base
+// directory, each with its path from the base directory, without extension; built for GIntPaths.
+//
+struct FIntOutsideBase
+{
+	FString Package;
+	FString Stem;
+};
+static TArray<FIntOutsideBase> GIntOutsideBase;
+static TArray<FString> GIntPaths;
+
+//
+// Where Package's .int is when the base directory lacks it: the path, relative to the base directory
+// and without extension, in the first Paths folder that has it. NULL when the base directory has it or
+// no Paths folder does.
+//
+CORE_API const TCHAR* appLocalizationStem( const TCHAR* Package )
+{
+	guard(appLocalizationStem);
+	if( !GSys )
+		return NULL;
+	UBOOL Same = GIntPaths.Num()==GSys->Paths.Num();
+	for( INT i=0; Same && i<GSys->Paths.Num(); i++ )
+		Same = GIntPaths(i)==GSys->Paths(i);
+	if( !Same )
+	{
+		GIntPaths = GSys->Paths;
+		GIntOutsideBase.Empty();
+		TArray<FString> Base = GFileManager->FindFiles( *(FString(appBaseDir()) + TEXT("*.int")), 1, 0 );
+		for( INT i=0; i<GSys->Paths.Num(); i++ )
+		{
+			INT Wildcard = GSys->Paths(i).InStr( TEXT("*.") );
+			if( Wildcard<0 )
+				continue;
+			FString Dir = GSys->Paths(i).Left( Wildcard );
+			TArray<FString> Files = GFileManager->FindFiles( *(FString(appBaseDir()) + Dir + TEXT("*.int")), 1, 0 );
+			for( INT j=0; j<Files.Num(); j++ )
+			{
+				if( Base.FindItemIndex(Files(j))!=INDEX_NONE )
+					continue;
+				FString Name = Files(j).Left( Files(j).Len() - 4 );
+				UBOOL Known = 0;
+				for( INT k=0; !Known && k<GIntOutsideBase.Num(); k++ )
+					Known = GIntOutsideBase(k).Package==Name;
+				if( !Known )
+				{
+					FIntOutsideBase& Entry = *new(GIntOutsideBase)FIntOutsideBase;
+					Entry.Package = Name;
+					Entry.Stem    = Dir + Name;
+				}
+			}
+		}
+		if( GIntOutsideBase.Num() )
+		{
+			FIntOutsideBase& First = GIntOutsideBase(0);
+			debugf( NAME_Init, TEXT("Localization: %i packages read from Paths folders, %s first"), GIntOutsideBase.Num(), *First.Stem.Left(First.Stem.Len() - First.Package.Len()) );
+		}
+	}
+	for( INT i=0; i<GIntOutsideBase.Num(); i++ )
+		if( GIntOutsideBase(i).Package==Package )
+			return *GIntOutsideBase(i).Stem;
+	return NULL;
+	unguard;
+}
+
 CORE_API const TCHAR* Localize( const TCHAR* Section, const TCHAR* Key, const TCHAR* Package, const TCHAR* LangExt, UBOOL Optional )
 {
 	guard(Localize);
@@ -1339,11 +1405,24 @@ CORE_API const TCHAR* Localize( const TCHAR* Section, const TCHAR* Key, const TC
 		return Result;
 	}
 	TCHAR Filename[256];
+	const TCHAR* Stem = Package;
+	UBOOL LookedOutside = 0;
 	LangExt = LangExt ? LangExt : UObject::GetLanguage();
 TryAgain:
-	appSprintf( Filename, TEXT("%s.%s"), Package, LangExt );
+	appSprintf( Filename, TEXT("%s.%s"), Stem, LangExt );
 	if( !GConfig->GetString( Section, Key, Result, 1024, Filename ) )
 	{
+		// A package without its .int here may have it in a Paths folder.
+		if( !LookedOutside )
+		{
+			LookedOutside = 1;
+			const TCHAR* Found = appLocalizationStem( Package );
+			if( Found && appStrlen(Found) + appStrlen(LangExt) + 2 < ARRAY_COUNT(Filename) )
+			{
+				Stem = Found;
+				goto TryAgain;
+			}
+		}
 		if( appStricmp(LangExt,TEXT("int"))!=0 )
 		{
 			LangExt = TEXT("int");

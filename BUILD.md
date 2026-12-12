@@ -236,6 +236,10 @@ system and the network transport at run time.
   everything, the Files/Directories flags honoured; `Core/Inc/FFileManagerLinux.h`). `ucc make` saves are
   deterministic: `SavePackage` sorts names, imports and exports with a stable merge sort, and `CacheDrivers` reads
   the `.int` files in NTFS order (`Core/Src/UnObj.cpp`).
+- **Localization outside System.** A package's `.int` that the base directory lacks is read from the first `Paths`
+  folder holding it, for `Localize` and the `[Public]` registry (`appLocalizationStem`, `Core/Src/UnMisc.cpp`): a
+  conversion keeps its `.int` files in its own System folder, reached through its ini's `Paths`. When any are found,
+  the log says `Localization: <n> packages read from Paths folders, <folder> first`.
 - **Script overrides.** A script function listed in `GScriptOverrides` (`Core/Src/UnScriptOverride.cpp`) runs as C++
   in place of its UnrealScript. When its package loads, `UFunction::Bind` binds it as a native, as for a script
   `native` function, if it is exactly the listed one: its export in the package file has the listed size and CRC, and

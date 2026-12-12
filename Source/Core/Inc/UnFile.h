@@ -192,6 +192,7 @@ CORE_API const TCHAR* LocalizeError( const TCHAR* Key, const TCHAR* Package=THIS
 CORE_API const TCHAR* LocalizeProgress( const TCHAR* Key, const TCHAR* Package=THIS_PACKAGE, const TCHAR* LangExt=NULL );
 CORE_API const TCHAR* LocalizeQuery( const TCHAR* Key, const TCHAR* Package=THIS_PACKAGE, const TCHAR* LangExt=NULL );
 CORE_API const TCHAR* LocalizeGeneral( const TCHAR* Key, const TCHAR* Package=THIS_PACKAGE, const TCHAR* LangExt=NULL );
+CORE_API const TCHAR* appLocalizationStem( const TCHAR* Package );
 
 #if UNICODE
 	CORE_API const TCHAR* Localize( const ANSICHAR* Section, const ANSICHAR* Key, const TCHAR* Package=THIS_PACKAGE, const TCHAR* LangExt=NULL, UBOOL Optional=0 );
