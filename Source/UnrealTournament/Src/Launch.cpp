@@ -555,15 +555,9 @@ static UEngine* InitEngine()
 	}
 #endif
 #ifdef UE_HAS_GL4ES
-	// [OpenGLDrv.OpenGLRenderDevice] AsyncShaders (False when absent), read by gl4es when OpenGLDrv starts it: a new
-	// fixed-function program is built in the background and the draws that need it are skipped until it is built,
-	// where the context can tell a link is done without waiting.
-	{
-		UBOOL AsyncShaders = 0;
-		GConfig->GetBool( TEXT("OpenGLDrv.OpenGLRenderDevice"), TEXT("AsyncShaders"), AsyncShaders );
-		setenv( "LIBGL_ASYNCPROGRAMS", AsyncShaders ? "1" : "0", 1 );
-		debugf( TEXT("OpenGLDrv: async shader compilation %s"), AsyncShaders ? TEXT("on") : TEXT("off") );
-	}
+	// Read by gl4es when OpenGLDrv starts it: a new fixed-function program is built in the background where the
+	// context can tell a link is done without waiting; until then a draw that needs it uses a stand-in or is skipped.
+	setenv( "LIBGL_ASYNCPROGRAMS", "1", 1 );
 #endif
 
 	// Replace the subsystems the ini names but this build lacks (the retail WinDrv.WindowsClient and
