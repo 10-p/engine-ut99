@@ -16,6 +16,12 @@ else()
   add_executable(${PROJECT_NAME} ${SRC_FILES})
 endif()
 
+# Windows: a Windows-subsystem program like Epic's UnrealTournament.exe (no console window; the log is
+# System/UnrealTournament.log, and stdout still carries it when the program inherits one).
+if(MINGW)
+  set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
+
 target_include_directories(${PROJECT_NAME}
   PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/Inc
