@@ -402,7 +402,8 @@ Gradle project's SDL2).
 ## Windows (MinGW-w64)
 
 One `.exe` with `OpenAL32.dll` beside it: libgcc, libstdc++ and winpthread are linked statically, and CI checks
-that the exe imports only system DLLs. The toolchain file (`Source/cmake/toolchain-mingw-w64.cmake`) targets
+that the exe imports only system DLLs. The game is a Windows-subsystem program: no console window, the log is
+`System/UnrealTournament.log` (stdout carries it only when the program inherits one). The toolchain file (`Source/cmake/toolchain-mingw-w64.cmake`) targets
 `i686-w64-mingw32` for `windows`, the compiler MSYS2's `MINGW32` environment ships, so the same preset works from an
 MSYS2 prompt (where pacman's SDL2 answers), and `x86_64-w64-mingw32` for `windows64` (LLP64: `long` stays 4 bytes,
 pointers are 8). Renderers: XOpenGLDrv and UTGLR through the system `opengl32`, SoftDrv and NullDrv;
