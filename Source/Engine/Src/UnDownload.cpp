@@ -103,7 +103,7 @@ void UDownload::ReceiveData( BYTE* Data, INT Count )
 void UDownload::DownloadError( const TCHAR* InError )
 {
 	guard(UDownload::DownloadError);
-	appStrcpy( Error, InError );
+	appStrncpy( Error, InError, ARRAY_COUNT(Error) );
 	unguard;
 }
 void UDownload::DownloadDone()
