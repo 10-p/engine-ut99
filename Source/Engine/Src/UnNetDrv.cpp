@@ -271,6 +271,20 @@ void UNetDriver::NotifyActorDestroyed( AActor* ThisActor )
 			Channel->Close();
 		}
 	}
+	if( ServerConnection )
+	{
+		// A client's channels must not keep an actor that is gone: they ignore what still arrives for it.
+		for( INT i=ServerConnection->OpenChannels.Num()-1; i>=0; i-- )
+		{
+			UActorChannel* Channel = Cast<UActorChannel>( ServerConnection->OpenChannels(i) );
+			if( Channel && Channel->Actor==ThisActor )
+			{
+				Channel->Broken = 1;
+				Channel->Actor  = NULL;
+			}
+		}
+		ServerConnection->ActorChannels.Remove( ThisActor );
+	}
 	unguard;
 }
 IMPLEMENT_CLASS(UNetDriver);

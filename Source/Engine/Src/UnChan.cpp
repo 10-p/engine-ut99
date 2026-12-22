@@ -256,11 +256,17 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 				break;
 			}
 		}
+		if( NumInRec>=RELIABLE_BUFFER )
+		{
+			// More bunches wait than a peer can have in flight.
+			debugf( NAME_DevNet, TEXT("Channel %i has too many bunches out of order; closing the connection"), ChIndex );
+			Connection->State = USOCK_Closed;
+			return;
+		}
 		FInBunch* New = new(TEXT("FInBunch"))FInBunch(Bunch);
 		New->Next     = *InPtr;
 		*InPtr        = New;
 		NumInRec++;
-		check(NumInRec<=RELIABLE_BUFFER);
 		AssertInSequenced();
 		unguard;
 	}
@@ -605,8 +611,8 @@ void UActorChannel::Destroy()
 	if( Connection->Driver->ServerConnection )
 	{
 		check(!Actor || Actor->IsValid());
-		check(Level);
-		check(Level->IsValid());
+		check(!Actor || Level);	// A channel refused while the level is still pending has neither.
+		check(!Level || Level->IsValid());
 		check(Connection);
 		check(Connection->IsValid());
 		check(Connection->Driver);
@@ -788,6 +794,14 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			BYTE Element=0;
 			if( It->ArrayDim != 1 )
 				Bunch << Element;
+			if( Element >= It->ArrayDim )
+			{
+				// The property has no such element: a bad actor bunch.
+				debugf( NAME_DevNet, TEXT("Received element %i of %s[%i] in %s"), Element, It->GetName(), It->ArrayDim, Actor->GetFullName() );
+				Broken     = 1;
+				FieldCache = NULL;
+				break;
+			}
 
 			// Pointer to destiation.
 			BYTE* DestActor  = (BYTE*)Actor;
@@ -847,8 +861,10 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		}
 		unguard;
 
-		// Process important changed properties.
+		// Process important changed properties. The script this runs may destroy the actor.
 		Actor->PostNetReceive();
+		if( !Actor )
+			return;
 
 		// As v436 does, an actor this channel spawned gets PostNetBeginPlay once, after its first
 		// batch of replicated properties has arrived.
@@ -908,6 +924,10 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				if( Destruct->Offset < Function->ParmsSize )
 					Destruct->DestroyValue( Parms + Destruct->Offset );}
 			Mark.Pop();
+
+			// The call may have destroyed the actor, which took it from this channel.
+			if( !Actor )
+				return;
 
 			// Next.
 			RepIndex   = Bunch.ReadInt( ClassCache->GetMaxIndex() );
@@ -1323,14 +1343,14 @@ void UFileChannel::Destroy()
 FString UFileChannel::Describe()
 {
 	guard(UFileChannel::Describe);
-	FPackageInfo& Info = Connection->PackageMap->List( PackageIndex );
+	TArray<FPackageInfo>& List = Connection->PackageMap->List;
 	return FString::Printf
 	(
 		TEXT("File='%s', %s=%i/%i "),
 		OpenedLocally ? (Download ? Download->TempFilename : TEXT("")) : SrcFilename,
 		OpenedLocally ? TEXT("Received") : TEXT("Sent"),
 		OpenedLocally ? (Download ? Download->Transfered : 0) : SentData,
-		Info.FileSize
+		List.IsValidIndex(PackageIndex) ? List(PackageIndex).FileSize : 0
 	) + UChannel::Describe();
 	unguard;
 }

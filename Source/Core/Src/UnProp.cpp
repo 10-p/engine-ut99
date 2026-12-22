@@ -184,7 +184,60 @@ void UProperty::ExportCpp( FOutputDevice& Out, UBOOL IsLocal, UBOOL IsParm ) con
 }
 
 //
-// Export the contents of a property.
+// The most characters ExportTextItem writes for a value, the terminator included.
+//
+static INT ExportTextMax( const UProperty* Property, BYTE* Value )
+{
+	guard(ExportTextMax);
+	INT i, Max=4;
+	if( Property->IsA(UStrProperty::StaticClass()) )
+	{
+		return ((FString*)Value)->Len() + 3;
+	}
+	else if( Property->IsA(UNameProperty::StaticClass()) )
+	{
+		return appStrlen( **(FName*)Value ) + 1;
+	}
+	else if( Property->IsA(UArrayProperty::StaticClass()) )
+	{
+		UProperty* Inner = ((UArrayProperty*)Property)->Inner;
+		for( i=0; i<((FArray*)Value)->Num(); i++ )
+			Max += ExportTextMax( Inner, (BYTE*)((FArray*)Value)->GetData() + i*Inner->ElementSize ) + 1;
+		return Max;
+	}
+	else if( Property->IsA(UFixedArrayProperty::StaticClass()) )
+	{
+		UProperty* Inner = ((UFixedArrayProperty*)Property)->Inner;
+		for( i=0; i<((UFixedArrayProperty*)Property)->Count; i++ )
+			Max += ExportTextMax( Inner, Value + i*Inner->ElementSize ) + 1;
+		return Max;
+	}
+	else if( Property->IsA(UStructProperty::StaticClass()) )
+	{
+		for( TFieldIterator<UProperty> It(((UStructProperty*)Property)->Struct); It; ++It )
+			for( i=0; i<It->ArrayDim; i++ )
+				Max += appStrlen(It->GetName()) + 16 + ExportTextMax( *It, Value + It->Offset + i*It->ElementSize );
+		return Max;
+	}
+	else return 1024;
+	unguard;
+}
+
+//
+// Export one element as text of any length.
+//
+UBOOL UProperty::ExportTextString( INT Index, FString& Text, BYTE* Data, BYTE* Delta, INT PortFlags ) const
+{
+	guard(UProperty::ExportTextString);
+	TArray<TCHAR> Buffer( ExportTextMax( this, Data + Offset + Index*ElementSize ) );
+	UBOOL Result = ExportText( Index, &Buffer(0), Data, Delta, PortFlags );
+	Text = &Buffer(0);
+	return Result;
+	unguard;
+}
+
+//
+// Export the contents of a property. ValueStr must have room for them: ExportTextString sizes its own.
 //
 UBOOL UProperty::ExportText
 (
@@ -339,7 +392,7 @@ void UByteProperty::ExportCppItem( FOutputDevice& Out ) const
 void UByteProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UByteProperty::ExportTextItem);
-	if( Enum )
+	if( Enum && Enum->Names.IsValidIndex(*(BYTE*)PropertyValue) )
 		appSprintf( ValueStr, TEXT("%s"), *Enum->Names(*(BYTE*)PropertyValue) );
 	else
 		appSprintf( ValueStr, TEXT("%i"), *(BYTE*)PropertyValue );
@@ -885,7 +938,12 @@ void UStrProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* D
 	if( !(PortFlags & PPF_Delimited) )
 		appStrcpy( ValueStr, **(FString*)PropertyValue );
 	else
-		appSprintf( ValueStr, TEXT("\"%s\""), **(FString*)PropertyValue );
+	{
+		// Written without a format, which would cut a long string and its closing quote.
+		*ValueStr++ = '"';
+		appStrcpy( ValueStr, **(FString*)PropertyValue );
+		appStrcat( ValueStr, TEXT("\"") );
+	}
 	unguardobj;
 }
 const TCHAR* UStrProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -1522,8 +1580,8 @@ void UStructProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE
 		{
 			for( INT Index=0; Index<It->ArrayDim; Index++ )
 			{
-				TCHAR Value[1024];
-				if( It->ExportText(Index,Value,PropertyValue,DefaultValue,PPF_Delimited) )
+				FString Value;
+				if( It->ExportTextString(Index,Value,PropertyValue,DefaultValue,PPF_Delimited) )
 				{
 					Count++;
 					if( Count == 1 )
@@ -1534,7 +1592,8 @@ void UStructProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE
 						ValueStr += appSprintf( ValueStr, TEXT("%s="), It->GetName() );
 					else
 						ValueStr += appSprintf( ValueStr, TEXT("%s[%i]="), It->GetName(), Index );
-					ValueStr += appSprintf( ValueStr, TEXT("%s"), Value );
+					appStrcpy( ValueStr, *Value );
+					ValueStr += Value.Len();
 				}
 			}
 		}

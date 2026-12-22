@@ -44,7 +44,7 @@ public:
 #elif defined(_DEBUG)
 		// Just display info and break the debugger.
   		debugf( NAME_Critical, TEXT("appError called while debugging:") );
-		debugf( NAME_Critical, Msg );
+		debugf( NAME_Critical, TEXT("%s"), Msg );
 		UObject::StaticShutdownAfterError();
   		debugf( NAME_Critical, TEXT("Breaking debugger") );
 		*(BYTE*)NULL=0;
@@ -55,7 +55,7 @@ public:
 			GIsCriticalError = 1;
 			ErrorType        = Event;
 			debugf( NAME_Critical, TEXT("appError called:") );
-			debugf( NAME_Critical, Msg );
+			debugf( NAME_Critical, TEXT("%s"), Msg );
 
 			// Shut down.
 			UObject::StaticShutdownAfterError();

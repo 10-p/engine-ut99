@@ -79,6 +79,7 @@ class ENGINE_API UNetConnection : public UPlayer
 	INT				NegotiatedVer;			// Negotiated version for new channels.
 	INT				UserFlags;				// User-specified flags.
 	FStringNoInit	RequestURL;				// URL requested by client
+	UBOOL			LoggedIn;				// Whether the client's LOGIN passed.
 
 	// Internal.
 	DOUBLE			LastReceiveTime;		// Last time a packet was received, for timeout checking.

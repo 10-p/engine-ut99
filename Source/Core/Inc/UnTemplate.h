@@ -452,6 +452,7 @@ public:
 			Ar << AR_INDEX(A.ArrayNum);
 			if( Ar.IsLoading() )
 			{
+				A.ArrayNum = Ar.ValidCount( A.ArrayNum );
 				A.ArrayMax = A.ArrayNum;
 				A.Realloc( sizeof(T) );
 			}
@@ -462,6 +463,7 @@ public:
 			// Load array.
 			INT NewNum;
 			Ar << AR_INDEX(NewNum);
+			NewNum = Ar.ValidCount( NewNum );
 			A.Empty( NewNum );
 			for( INT i=0; i<NewNum; i++ )
 				Ar << *new(A)T;

@@ -184,7 +184,7 @@ public:
 		TCHAR* End = Result;
 		// Whole "key=value" entries while they fit, with the final terminator.
 		for( FConfigSection::TIterator It(*Sec); It && End-Result+It.Key().Len()+1+It.Value().Len()+1<Size; ++It )
-			End += appSprintf( End, TEXT("%s=%s"), *It.Key(), *It.Value() ) + 1;
+			End += appSnprintf( End, Size-(End-Result), TEXT("%s=%s"), *It.Key(), *It.Value() ) + 1;
 		*End++ = 0;
 		return 1;
 		unguard;

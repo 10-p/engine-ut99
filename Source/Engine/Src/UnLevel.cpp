@@ -366,6 +366,11 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		{
 			if( URL.Map.Right(4)!=TEXT(".dem") )
 				URL.Map += TEXT(".dem");
+			if( GIsRemoteClient && (URL.Map.InStr(TEXT("/"))>=0 || URL.Map.InStr(TEXT("\\"))>=0 || URL.Map.InStr(TEXT(":"))>=0) )
+			{
+				Ar.Logf( TEXT("A demo recorded on a server takes a file name without a folder.") );
+				return 1;
+			}
 			debugf( TEXT("Attempting to record demo %s"), *URL.Map );
 			UClass* DemoDriverClass = StaticLoadClass( UNetDriver::StaticClass(), NULL, TEXT("ini:Engine.Engine.DemoRecordingDevice"), NULL, LOAD_NoFail, NULL );
 			DemoRecDriver           = ConstructObject<UNetDriver>( DemoDriverClass );
@@ -699,7 +704,13 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 		}
 		else if( ParseCommand(&Text,TEXT("LOGIN")) )
 		{
-			// Admit or deny the player here.
+			// Admit or deny the player here, once per connection.
+			if( Connection->LoggedIn )
+			{
+				debugf( NAME_DevNet, TEXT("Second login refused") );
+				Connection->State = USOCK_Closed;
+				return;
+			}
 			// The retail test, precedence and all: `!CR(Challenge)==Response` is (!CR)==Response, as both retail
 			// Engine.dlls (v400 and v436) compile it, so any non-zero response is admitted.
 			INT Response=0;
@@ -736,10 +747,19 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 					Connection->State = USOCK_Closed;
 				return;
 			}
+			Connection->LoggedIn = 1;
 			WelcomePlayer( Connection );
 		}
 		else if( ParseCommand(&Text,TEXT("JOIN")) && !Connection->Actor )
 		{
+			// Only a player whose login passed may join.
+			if( !Connection->LoggedIn )
+			{
+				debugf( NAME_DevNet, TEXT("Join without login refused") );
+				Connection->State = USOCK_Closed;
+				return;
+			}
+
 			// Finish computing the package map.
 			Connection->PackageMap->Compute();
 
