@@ -1988,7 +1988,7 @@ void UObject::SafeLoadError( DWORD LoadFlags, const TCHAR* Error, const TCHAR* F
 	GET_VARARGS( TempStr, ARRAY_COUNT(TempStr), Fmt );
 
 	guard(UObject::SafeLoadError);
-	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TempStr );
+	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TEXT("%s"), TempStr );
 #ifndef __EMSCRIPTEN__
 	if(   LoadFlags & LOAD_Throw   ) appThrowf( TEXT("%s"), Error   );
 #else
@@ -2289,7 +2289,7 @@ UClass* UObject::StaticLoadClass( UClass* BaseClass, UObject* InOuter, const TCH
 	catch( const TCHAR* Error )
 	{
 		// Failed.
-		SafeLoadError( LoadFlags, Error, Error );
+		SafeLoadError( LoadFlags, Error, TEXT("%s"), Error );
 		return NULL;
 	}
 	unguard;
@@ -2413,7 +2413,7 @@ void UObject::EndLoad()
 		catch( const TCHAR* Error )
 		{
 			// Any errors here are fatal.
-			appErrorf( Error );
+			appErrorf( TEXT("%s"), Error );
 		}
 	}
 	unguard;

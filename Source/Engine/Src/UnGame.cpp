@@ -55,7 +55,7 @@ void UGameEngine::UpdateConnectingMessage()
 			if( GPendingLevel->DemoRecDriver )
 			{
 				appSprintf( Msg1, TEXT("") );
-				appSprintf( Msg2, *GPendingLevel->URL.Map );
+				appSprintf( Msg2, TEXT("%s"), *GPendingLevel->URL.Map );
 			}
 			else
 			{
