@@ -61,6 +61,8 @@ ENGINE_API FArchive& operator<<( FArchive& Ar, FPoly& Poly )
 {
 	guard(FPoly<<);
 	Ar << AR_INDEX(Poly.NumVertices);
+	if( Ar.IsLoading() )
+		Poly.NumVertices = Ar.ValidCount( Poly.NumVertices, FPoly::MAX_VERTICES );
 	Ar << Poly.Base << Poly.Normal << Poly.TextureU << Poly.TextureV;
 	for( INT i=0; i<Poly.NumVertices; i++ )
 		Ar << Poly.Vertex[i];
@@ -169,6 +171,7 @@ class ENGINE_API UBspNodes : public UObject
 			for( INT i=0; i<Element.Num(); i++ )
 				Ar << Element(i);
 			Ar << AR_INDEX(_NumZones);
+			_NumZones = Ar.ValidCount( _NumZones, FBspNode::MAX_ZONES );
 			for( INT i=0; i<_NumZones; i++ )
 				Ar << _Zones[i];
 		}
@@ -268,6 +271,8 @@ void UModel::Serialize( FArchive& Ar )
 	else
 	{
 		Ar << Vectors << Points << Nodes << Surfs << Verts << NumSharedSides << NumZones;
+		if( Ar.IsLoading() )
+			NumZones = Ar.ValidCount( NumZones, FBspNode::MAX_ZONES );
 		for( INT i=0; i<NumZones; i++ )
 			Ar << Zones[i];
 	}
