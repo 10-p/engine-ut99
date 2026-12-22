@@ -492,6 +492,8 @@ void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 		if( Bunch.IsError() )
 			break;
 		Connection->Driver->Notify->NotifyReceivedText( Connection, *Text );
+		if( Connection->State==USOCK_Closed )
+			break;
 	}
 	unguard;
 }
