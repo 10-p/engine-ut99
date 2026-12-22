@@ -610,8 +610,8 @@ void UActorChannel::Destroy()
 	if( Connection->Driver->ServerConnection )
 	{
 		check(!Actor || Actor->IsValid());
-		check(Level);
-		check(Level->IsValid());
+		check(!Actor || Level);	// A channel refused while the level is still pending has neither.
+		check(!Level || Level->IsValid());
 		check(Connection);
 		check(Connection->IsValid());
 		check(Connection->Driver);
@@ -858,8 +858,10 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		}
 		unguard;
 
-		// Process important changed properties.
+		// Process important changed properties. The script this runs may destroy the actor.
 		Actor->PostNetReceive();
+		if( !Actor )
+			return;
 
 		// Handle function calls.
 		if( FieldCache && Cast<UFunction>(FieldCache->Field) )
@@ -911,6 +913,10 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				if( Destruct->Offset < Function->ParmsSize )
 					Destruct->DestroyValue( Parms + Destruct->Offset );}
 			Mark.Pop();
+
+			// The call may have destroyed the actor, which took it from this channel.
+			if( !Actor )
+				return;
 
 			// Next.
 			RepIndex   = Bunch.ReadInt( ClassCache->GetMaxIndex() );
