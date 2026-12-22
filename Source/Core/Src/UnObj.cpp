@@ -2106,7 +2106,22 @@ ULinkerLoad* UObject::GetPackageLinker
 
 		// Create new linker.
 		if( !Result )
+		{
 			Result = new ULinkerLoad( InOuter, NewFilename, LoadFlags );
+			if( !Result->Success )
+			{
+				// The file's header or tables are bad.
+				delete Result;
+				Result = NULL;
+				FString Why = FString::Printf( LocalizeError("BinaryFormat"), NewFilename );
+#ifdef __EMSCRIPTEN__
+				SafeLoadError( LoadFlags, *Why, LocalizeError("FailedLoad"), InOuter->GetName(), *Why );
+				return NULL;
+#else
+				appThrowf( TEXT("%s"), *Why );
+#endif
+			}
+		}
 
 		// Verify compatibility.
 		if( CompatibleGuid && Result->Summary.Guid!=*CompatibleGuid )

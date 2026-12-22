@@ -223,6 +223,13 @@ CORE_API FArchive& operator<<( FArchive& Ar, FNameEntry& E )
 		{
 			BYTE ACh;
 			Ar << ACh;
+			if( Count >= NAME_SIZE )
+			{
+				// Longer than a name can be: the package is bad.
+				Ar.SetError();
+				Count = 0;
+				break;
+			}
 			E.Name[Count] = FromAnsi(ACh);
 			if( ACh == 0 )
 				break;
@@ -233,6 +240,12 @@ CORE_API FArchive& operator<<( FArchive& Ar, FNameEntry& E )
 	{
 		FString Str( E.Name );
 		Ar << Str;
+		if( Str.Len() >= NAME_SIZE )
+		{
+			// Longer than a name can be: the package is bad.
+			Ar.SetError();
+			Str = TEXT("");
+		}
 		appStrcpy( E.Name, *Str );
 	}
 	return Ar << E.Flags;

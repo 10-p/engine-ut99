@@ -86,6 +86,8 @@ void FOutputDevice::Logf( const TCHAR* Fmt, ... )
 void FArray::Realloc( INT ElementSize )
 {
 	guard(FArray::Realloc);
+	if( ArrayMax<0 || (SQWORD)ArrayMax*ElementSize>MAXINT )
+		appErrorf( TEXT("Array too large: %i*%i"), ArrayMax, ElementSize );
 	INT TotalSize = ArrayMax * ElementSize;
 	Data = appRealloc( Data, TotalSize, TEXT("FArray") );
 	unguardf(( TEXT("%i*%i"), ArrayMax, ElementSize ));
@@ -198,9 +200,6 @@ FString FString::Printf( const TCHAR* Fmt, ... )
 	GET_VARARGS( TempStr, ARRAY_COUNT(TempStr), Fmt );
 	return FString(TempStr);
 }
-// The longest string a network archive accepts.
-enum {MAX_NET_STRING=10000};
-
 CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 {
 	guard(FString<<);
@@ -209,8 +208,8 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 	Ar << AR_INDEX(SaveNum);
 	if( Ar.IsLoading() )
 	{
-		// A length over what a network message can carry, or that has no positive value, is bad data.
-		if( SaveNum==(INT)0x80000000 || (Ar.IsNet() && Abs(SaveNum)>MAX_NET_STRING) )
+		// The length may be bad data, or have no positive value.
+		if( SaveNum==(INT)0x80000000 || Ar.ValidCount(Abs(SaveNum))!=Abs(SaveNum) )
 		{
 			Ar.SetError();
 			A.Empty();
