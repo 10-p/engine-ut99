@@ -1209,7 +1209,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 		checkSlow(Bunch.GetNumBytes());
 
 		// Receiving spooled file data.
-		if( Transfered==0 )
+		if( Transfered==0 && !FileAr )
 		{
 			// Open temporary file initially.
 			debugf( NAME_DevNet, TEXT("Receiving package '%s'"), Info.Parent->GetName() );
@@ -1247,10 +1247,10 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 	}
 	else
 	{
-		// Request to send a file.
+		// Request to send a file. A channel serves one request: another one while it sends is refused.
 		FGuid Guid;
 		Bunch << Guid;
-		if( !Bunch.IsError() )
+		if( !Bunch.IsError() && !FileAr )
 		{
 			for( INT i=0; i<Connection->PackageMap->List.Num(); i++ )
 			{
@@ -1274,7 +1274,12 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			}
 		}
 
-		// Illegal request; refuse it by closing the channel.
+		// Illegal request; stop any transfer and refuse it by closing the channel.
+		if( FileAr )
+		{
+			delete FileAr;
+			FileAr = NULL;
+		}
 		debugf( NAME_DevNet, LocalizeError("NetInvalid") );
 		FOutBunch Bunch( this, 1 );
 		SendBunch( &Bunch, 0 );
@@ -1290,7 +1295,7 @@ void UFileChannel::Tick()
 	while( FileAr && !OpenedLocally && IsNetReady(1) && (Size=MaxSendBytes())!=0 )
 	{
 		// Sending.
-		INT Remaining = Connection->PackageMap->List(PackageIndex).FileSize-Transfered;
+		INT Remaining = FileAr->TotalSize()-Transfered;
 		FOutBunch Bunch( this, Size>=Remaining );
 		Size = Min( Size, Remaining );
 		BYTE* Buffer = (BYTE*)appAlloca( Size );
@@ -1372,14 +1377,14 @@ void UFileChannel::Destroy()
 FString UFileChannel::Describe()
 {
 	guard(UFileChannel::Describe);
-	FPackageInfo& Info = Connection->PackageMap->List( PackageIndex );
+	TArray<FPackageInfo>& List = Connection->PackageMap->List;
 	return FString::Printf
 	(
 		TEXT("File='%s', %s=%i/%i "),
 		Filename,
 		OpenedLocally ? TEXT("Received") : TEXT("Sent"),
 		Transfered,
-		Info.FileSize
+		List.IsValidIndex(PackageIndex) ? List(PackageIndex).FileSize : 0
 	) + UChannel::Describe();
 	unguard;
 }
