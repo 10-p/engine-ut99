@@ -189,9 +189,9 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 		unguard;
 	}
 
-	// Counts a new connection from an address. Returns whether it is within the limit; a refusal is logged once per
-	// address and minute.
-	UBOOL AcceptAddr( sockaddr_in& FromAddr )
+	// Whether an address may open one more connection; a refusal is logged once per address and minute. With Opened it
+	// has, and is counted.
+	UBOOL AcceptAddr( sockaddr_in& FromAddr, UBOOL Opened )
 	{
 		guard(UTcpNetDriver::AcceptAddr);
 		INT Limit = MaxConnPerIPPerMinute ? MaxConnPerIPPerMinute : DEFAULT_CONN_PER_IP_PER_MINUTE;
@@ -213,7 +213,7 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 		}
 		if( Found->Count<Limit )
 		{
-			Found->Count++;
+			Found->Count += Opened;
 			return 1;
 		}
 		if( Found->Count==Limit )
@@ -301,8 +301,9 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 				if( IpMatches( ((UTcpipConnection*)ClientConnections(i))->RemoteAddr, FromAddr ) )
 					Connection = (UTcpipConnection*)ClientConnections(i);
 
-			if( !Connection && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept && AcceptAddr(FromAddr) )
+			if( !Connection && AcceptAddr(FromAddr,0) && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept )
 			{
+				AcceptAddr( FromAddr, 1 );
 				Connection = new UTcpipConnection( Socket, this, FromAddr, USOCK_Open, 0, FURL() );
 				Connection->URL.Host = IpString(FromAddr.sin_addr);
 				Notify->NotifyAcceptedConnection( Connection );
@@ -349,8 +350,9 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 					Connection = (UTcpipConnection*)ClientConnections(i);
 
 			// If we didn't find a client connection, maybe create a new one.
-			if( !Connection && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept && AcceptAddr(FromAddr) )
+			if( !Connection && AcceptAddr(FromAddr,0) && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept )
 			{
+				AcceptAddr( FromAddr, 1 );
 				Connection = new UTcpipConnection( Socket, this, FromAddr, USOCK_Open, 0, FURL() );
 				Connection->URL.Host = IpString(FromAddr.sin_addr);
 				Notify->NotifyAcceptedConnection( Connection );
