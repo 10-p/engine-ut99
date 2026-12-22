@@ -198,6 +198,9 @@ FString FString::Printf( const TCHAR* Fmt, ... )
 	GET_VARARGS( TempStr, ARRAY_COUNT(TempStr), Fmt );
 	return FString(TempStr);
 }
+// The longest string a network archive accepts.
+enum {MAX_NET_STRING=10000};
+
 CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 {
 	guard(FString<<);
@@ -206,6 +209,13 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 	Ar << AR_INDEX(SaveNum);
 	if( Ar.IsLoading() )
 	{
+		// A length over what a network message can carry, or that has no positive value, is bad data.
+		if( SaveNum==(INT)0x80000000 || (Ar.IsNet() && Abs(SaveNum)>MAX_NET_STRING) )
+		{
+			Ar.SetError();
+			A.Empty();
+			return Ar;
+		}
 		A.ArrayMax = A.ArrayNum = Abs(SaveNum);
 		A.Realloc( sizeof(TCHAR) );
 		if( SaveNum>=0 )
@@ -214,6 +224,9 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 		else
 			for( INT i=0; i<A.Num(); i++ )
 				{UNICHAR UCh; Ar << UCh; A(i)=FromUnicode(UCh);}
+		// The data need not end in a zero.
+		if( A.Num() )
+			A(A.Num()-1) = 0;
 		if( Ar.IsLoading() && A.Num()==1 )
 			A.Empty();
 	}

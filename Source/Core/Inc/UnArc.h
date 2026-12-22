@@ -83,6 +83,10 @@ public:
 	{
 		return ArIsError;
 	}
+	void SetError()
+	{
+		ArIsError = 1;
+	}
 
 	// Hardcoded datatype routines that may not be overridden.
 	FArchive& ByteOrderSerialize( void* V, INT Length )

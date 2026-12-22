@@ -256,11 +256,17 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 				break;
 			}
 		}
+		if( NumInRec>=RELIABLE_BUFFER )
+		{
+			// More bunches wait than a peer can have in flight.
+			debugf( NAME_DevNet, TEXT("Channel %i has too many bunches out of order; closing the connection"), ChIndex );
+			Connection->State = USOCK_Closed;
+			return;
+		}
 		FInBunch* New = new(TEXT("FInBunch"))FInBunch(Bunch);
 		New->Next     = *InPtr;
 		*InPtr        = New;
 		NumInRec++;
-		check(NumInRec<=RELIABLE_BUFFER);
 		AssertInSequenced();
 		unguard;
 	}
