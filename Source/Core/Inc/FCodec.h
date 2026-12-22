@@ -321,6 +321,9 @@ public:
 		FHuffman Root(-1);
 		if( !Root.ReadTable( Reader, Leaves ) )
 			return 0;
+		// Every symbol takes a bit or more. A tree of one leaf takes none, and no encoder writes one for data.
+		if( Total<0 || (SQWORD)Total>(SQWORD)InArray.Num()*8 || (Total>0 && Root.Ch!=-1) )
+			return 0;
 		while( Total-- > 0 )
 		{
 			FHuffman* Node = &Root;
