@@ -791,6 +791,14 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			BYTE Element=0;
 			if( It->ArrayDim != 1 )
 				Bunch << Element;
+			if( Element >= It->ArrayDim )
+			{
+				// The property has no such element: a bad actor bunch.
+				debugf( NAME_DevNet, TEXT("Received element %i of %s[%i] in %s"), Element, It->GetName(), It->ArrayDim, Actor->GetFullName() );
+				Broken     = 1;
+				FieldCache = NULL;
+				break;
+			}
 
 			// Pointer to destiation.
 			BYTE* DestActor  = (BYTE*)Actor;

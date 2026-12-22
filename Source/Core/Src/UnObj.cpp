@@ -2066,7 +2066,7 @@ ULinkerLoad* UObject::GetPackageLinker
 
 			// Resolve package name from filename.
 			TCHAR Tmp[256], *T=Tmp;
-			appStrcpy( Tmp, InFilename );
+			appStrncpy( Tmp, InFilename, ARRAY_COUNT(Tmp) );
 			while( 1 )
 			{
 				if( appStrchr(T,PATH_SEPARATOR[0]) )
@@ -2160,7 +2160,7 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	// See if the name is specified in the .ini file.
 	UBOOL SystemIni = (appStrnicmp( InName, TEXT("ini:"), 4 )==0);
 	UBOOL UserIni   = (appStrnicmp( InName, TEXT("usr:"), 4 )==0);
-	if( (SystemIni||UserIni) && appStrlen(InName)<1024 && appStrchr(InName,'.') )
+	if( (SystemIni||UserIni) && appStrlen(InName)<256 && appStrchr(InName,'.') )
 	{
 		// Get .ini key and section.
 		TCHAR Section[256];
@@ -2185,9 +2185,9 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	// Handle specified packages.
 	while( appStrchr(InName,'.') )
 	{
+		// A package part longer than the buffer is cut: no package has that name.
 		TCHAR PartialName[256];
-		appStrcpy( PartialName, InName );
-		*appStrchr( PartialName, '.' ) = 0;
+		appStrncpy( PartialName, InName, Min<INT>( ARRAY_COUNT(PartialName), appStrchr(InName,'.')-InName+1 ) );
 		if( Create )
 		{
 			InPackage = CreatePackage( InPackage, PartialName );

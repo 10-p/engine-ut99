@@ -1193,9 +1193,10 @@ CORE_API UBOOL ParseToken( const TCHAR*& Str, TCHAR* Result, INT MaxLen, UBOOL U
 			if( c=='\\' && UseEscape )
 			{
 				// Get escape.
-				c = *Str++;
+				c = *Str;
 				if( !c )
 					break;
+				Str++;
 			}
 			if( (Len+1)<MaxLen )
 				Result[Len++] = c;
@@ -1647,25 +1648,25 @@ static UBOOL appFindFileNoCase( const TCHAR* Dir, const TCHAR* In, const TCHAR* 
 {
 	guard(appFindFileNoCase);
 	TCHAR Spec[256];
-	appStrcpy( Spec, Dir );
-	appStrcat( Spec, TEXT("*") );
+	appStrncpy( Spec, Dir, 256 );
+	appStrncat( Spec, TEXT("*"), 256 );
 	if( Ext )
-		appStrcat( Spec, Ext );
+		appStrncat( Spec, Ext, 256 );
 	TArray<FString> Files = GFileManager->FindFiles( Spec, 1, 0 );
 
 	TCHAR InExt[256];
 	*InExt = 0;
 	if( Ext )
 	{
-		appStrcpy( InExt, In );
-		appStrcat( InExt, Ext );
+		appStrncpy( InExt, In, 256 );
+		appStrncat( InExt, Ext, 256 );
 	}
 	for( INT i=0; Files.IsValidIndex(i); i++ )
 	{
 		if( appStricmp( *(Files(i)), In )==0 || (Ext && appStricmp( *(Files(i)), InExt )==0) )
 		{
-			appStrcpy( Out, Dir );
-			appStrcat( Out, *(Files(i)) );
+			appStrncpy( Out, Dir, 256 );
+			appStrncat( Out, *(Files(i)), 256 );
 			if( GFileManager->FileSize( Out ) >= 0 )
 			{
 				debugf( TEXT("Case-insensitive search: %s -> %s"), In, Out );
@@ -1692,8 +1693,9 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
 	// If using non-default language, search for internationalized version.
 	UBOOL International = (appStricmp(UObject::GetLanguage(),TEXT("int"))!=0);
 
+	// Out holds 256 characters: a longer path is cut, and names no file.
 	// Try file as specified.
-	appStrcpy( Out, In );
+	appStrncpy( Out, In, 256 );
 	if( GFileManager->FileSize( Out ) >= 0 )
 		return 1;
 
@@ -1712,12 +1714,12 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
 			*Temp = 0;
 			if( DoCd )
 			{
-				appStrcat( Temp, GCdPath );
-				appStrcat( Temp, TEXT("System") PATH_SEPARATOR );
+				appStrncat( Temp, GCdPath, 256 );
+				appStrncat( Temp, TEXT("System") PATH_SEPARATOR, 256 );
 			}
 			if( i<GSys->Paths.Num() )
 			{
-				appStrcat( Temp, *GSys->Paths(i) );
+				appStrncat( Temp, *GSys->Paths(i), 256 );
 				TCHAR* Ext2 = appStrstr(Temp,TEXT("*"));
 				if( Ext2 )
 					*Ext2++ = 0;
@@ -1725,30 +1727,30 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
 			}
 			else
 			{
-				appStrcat( Temp, *GSys->CachePath );
-				appStrcat( Temp, PATH_SEPARATOR );
+				appStrncat( Temp, *GSys->CachePath, 256 );
+				appStrncat( Temp, PATH_SEPARATOR, 256 );
 				Ext = *GSys->CacheExt;
 			}
 			for( INT j=0; j<International+1; j++ )
 			{
-				appStrcpy( Out, Temp );
+				appStrncpy( Out, Temp, 256 );
 				if( i<GSys->Paths.Num() )
-					appStrcat( Out, In );
+					appStrncat( Out, In, 256 );
 				else
-					appStrcat( Out, Guid->String() );
+					appStrncat( Out, Guid->String(), 256 );
 
 				// Check for file.
 				UBOOL Found = 0;
 				Found = (GFileManager->FileSize(Out)>=0);
 				if( !Found && Ext )
 				{
-					appStrcat( Out, TEXT(".") );
+					appStrncat( Out, TEXT("."), 256 );
 					if( International-j )
 					{
-						appStrcat( Out, UObject::GetLanguage() );
-						appStrcat( Out, TEXT("_") );
+						appStrncat( Out, UObject::GetLanguage(), 256 );
+						appStrncat( Out, TEXT("_"), 256 );
 					}
-					appStrcat( Out, Ext+1 );
+					appStrncat( Out, Ext+1, 256 );
 					Found = (GFileManager->FileSize( Out )>=0);
 				}
 				if( Found )

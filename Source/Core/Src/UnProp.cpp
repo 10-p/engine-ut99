@@ -885,7 +885,12 @@ void UStrProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* D
 	if( !(PortFlags & PPF_Delimited) )
 		appStrcpy( ValueStr, **(FString*)PropertyValue );
 	else
-		appSprintf( ValueStr, TEXT("\"%s\""), **(FString*)PropertyValue );
+	{
+		// Written without a format, which would cut a long string and its closing quote.
+		*ValueStr++ = '"';
+		appStrcpy( ValueStr, **(FString*)PropertyValue );
+		appStrcat( ValueStr, TEXT("\"") );
+	}
 	unguardobj;
 }
 const TCHAR* UStrProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const

@@ -297,14 +297,36 @@ CORE_API INT appAtoi( const TCHAR* Str );
 CORE_API FLOAT appAtof( const TCHAR* Str );
 CORE_API INT appStrtoi( const TCHAR* Start, TCHAR** End, INT Base );
 CORE_API INT appStrnicmp( const TCHAR* A, const TCHAR* B, INT Count );
-CORE_API INT appSprintf( TCHAR* Dest, const TCHAR* Fmt, ... );
 
+#include <stdarg.h>
 #if _MSC_VER
 	CORE_API INT appGetVarArgs( TCHAR* Dest, INT Count, const TCHAR*& Fmt );
 #else
 	#include <stdio.h>
-	#include <stdarg.h>
 #endif
+
+// Formats into Dest, which holds Count characters: longer text is cut. Returns the length written.
+CORE_API INT appVsnprintf( TCHAR* Dest, INT Count, const TCHAR* Fmt, va_list Args );
+CORE_API INT VARARGS appSnprintf( TCHAR* Dest, INT Count, const TCHAR* Fmt, ... );
+
+// Formats into an array, cutting the text at the array's size.
+template<INT N> INT VARARGS appSprintf( TCHAR (&Dest)[N], const TCHAR* Fmt, ... )
+{
+	va_list Args;
+	va_start( Args, Fmt );
+	INT Result = appVsnprintf( Dest, N, Fmt, Args );
+	va_end( Args );
+	return Result;
+}
+// Formats through a pointer to at least 1024 characters.
+template<class T> INT VARARGS appSprintf( T* const& Dest, const TCHAR* Fmt, ... )
+{
+	va_list Args;
+	va_start( Args, Fmt );
+	INT Result = appVsnprintf( Dest, 1024, Fmt, Args );
+	va_end( Args );
+	return Result;
+}
 
 typedef INT QSORT_RETURN;
 typedef QSORT_RETURN(CDECL* QSORT_COMPARE)( const void* A, const void* B );
