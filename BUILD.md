@@ -445,7 +445,7 @@ those files and the packer's notes. CI does not run the game, and it makes no ve
 
 | Tool | What it does |
 |---|---|
-| `tools/dev/mkrun-ut99.sh <build-dir> <run-dir> [<extra-maps-dir>]` | assembles a run tree from a native build and an asset install (default `<work folder>/assets/ut99-assets`, `$UT99_ASSETS_DIR`; native inis from `<work folder>/native-runtrees/ut99`, `$UT99_REF_RUNTREE`) |
+| `tools/dev/mkrun-ut99.sh <build-dir> <run-dir> [<extra-maps-dir>]` | assembles a run tree from a native build and an asset install (default `<work folder>/../unreal-assets/ut99-assets`, `$UT99_ASSETS_DIR`; native inis from `<work folder>/native-runtrees/ut99`, `$UT99_REF_RUNTREE`) |
 | `tools/dev/run-template.sh` | the run tree's `run.sh`: starts the game on a chosen renderer (`./run.sh soft DM-Barricade`) |
 | `UT99_RUN=<run-tree> tools/dev/shot.sh <Map.unr> <out.png>` | runs the native build under Xvfb and grabs a frame (`UT99_DEV`, `UT99_RES`, `UT99_DISP`) |
 | `tools/dev/botmatch.sh <server-tree> <seconds> [<client-tree>] [<map>]` | a headless bot match with a joined client; counts kills and crash markers |
