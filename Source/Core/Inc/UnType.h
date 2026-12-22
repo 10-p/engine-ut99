@@ -54,6 +54,7 @@ class CORE_API UProperty : public UField
 	virtual void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const=0;
 	virtual const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const=0;
 	virtual UBOOL ExportText( INT ArrayElement, TCHAR* ValueStr, BYTE* Data, BYTE* Delta, INT PortFlags ) const;
+	UBOOL ExportTextString( INT ArrayElement, FString& Text, BYTE* Data, BYTE* Delta, INT PortFlags ) const;
 	virtual void CopySingleValue( void* Dest, void* Src ) const;
 	virtual void CopyCompleteValue( void* Dest, void* Src ) const;
 	virtual void DestroyValue( void* Dest ) const;

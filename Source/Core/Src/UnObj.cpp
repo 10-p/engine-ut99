@@ -876,7 +876,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 	{
 		if( (It->PropertyFlags & Flags)==Flags )
 		{
-			TCHAR TempKey[256], Value[1024]=TEXT("");
+			TCHAR TempKey[256];
+			FString Value;
 			const TCHAR*    Key     = It->GetName();
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
@@ -890,10 +891,10 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 				INT     Size = Array->Inner->ElementSize;
 				for( INT i=0; i<Ptr->Num(); i++ )
 				{
-					TCHAR Buffer[1024]=TEXT("");
-					BYTE* Dest = (BYTE*)Ptr->GetData() + i*Size;
-					Array->Inner->ExportTextItem( Buffer, Dest, Dest, 0 );
-					Sec->Add( Key, Buffer );
+					FString Buffer;
+					BYTE* Dest = (BYTE*)Ptr->GetData() + i*Size - Array->Inner->Offset;
+					Array->Inner->ExportTextString( 0, Buffer, Dest, Dest, 0 );
+					Sec->Add( Key, *Buffer );
 				}
 			}
 			else if( Map )
@@ -918,8 +919,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 					appSprintf( TempKey, TEXT("%s[%i]"), It->GetName(), Index );
 					Key = TempKey;
 				}
-				It->ExportText( Index, Value, (BYTE*)this, (BYTE*)this, 0 );
-				GConfig->SetString( Section, Key, Value, Filename );
+				It->ExportTextString( Index, Value, (BYTE*)this, (BYTE*)this, 0 );
+				GConfig->SetString( Section, Key, *Value, Filename );
 			}
 		}
 	}
@@ -1735,9 +1736,9 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			(	ParseToken( Str, PropertyName, ARRAY_COUNT(PropertyName), 1 )
 			&&	(Property=FindField<UProperty>( Class, PropertyName))!=NULL )
 			{
-				TCHAR Temp[256]=TEXT("");
+				FString Temp;
 				if( Class->Defaults.Num() )
-					Property->ExportText( 0, Temp, &Class->Defaults(0), &Class->Defaults(0), PPF_Localized );
+					Property->ExportTextString( 0, Temp, &Class->Defaults(0), &Class->Defaults(0), PPF_Localized );
 				Ar.Log( Temp );
 			}
 			else Ar.Logf( NAME_ExecWarning, TEXT("Unrecognized property %s"), PropertyName );

@@ -1457,10 +1457,10 @@ void ExportTravel( FOutputDevice& Out, AActor* Actor )
 	{
 		for( INT Index=0; Index<It->ArrayDim; Index++ )
 		{
-			TCHAR Value[1024];
+			FString Value;
 			if
 			(	(It->PropertyFlags & CPF_Travel)
-			&&	It->ExportText( Index, Value, (BYTE*)Actor, &Actor->GetClass()->Defaults(0), 0 ) )
+			&&	It->ExportTextString( Index, Value, (BYTE*)Actor, &Actor->GetClass()->Defaults(0), 0 ) )
 			{
 				Out.Log( It->GetName() );
 				if( It->ArrayDim!=1 )
@@ -1472,7 +1472,7 @@ void ExportTravel( FOutputDevice& Out, AActor* Actor )
 					UObject* Obj = *(UObject**)( (BYTE*)Actor + It->Offset + Index*It->ElementSize );
 					Out.Logf( TEXT("%s\r\n"), Obj ? Obj->GetName() : TEXT("None") );
 				}
-				Out.Logf( TEXT("%s\r\n"), Value );
+				Out.Logf( TEXT("%s\r\n"), *Value );
 			}
 		}
 	}
