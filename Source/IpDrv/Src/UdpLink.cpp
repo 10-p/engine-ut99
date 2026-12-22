@@ -284,9 +284,10 @@ void AUdpLink::execReadText( FFrame& Stack, RESULT_DECL )
 		BYTE Buffer[MAXRECVDATASIZE];
 		sockaddr_in FromAddr;
 		socklen_t FromSize = sizeof(FromAddr);
-		INT BytesReceived = recvfrom( (SOCKET)Socket, (char*)Buffer, sizeof(Buffer), 0, (sockaddr*)&FromAddr, &FromSize );
+		INT BytesReceived = recvfrom( (SOCKET)Socket, (char*)Buffer, sizeof(Buffer)-1, 0, (sockaddr*)&FromAddr, &FromSize );
 		if( BytesReceived != SOCKET_ERROR )
 		{
+			Buffer[BytesReceived] = 0;
 			Addr->Addr = ntohl( FromAddr.sin_addr.s_addr );
 			Addr->Port = ntohs( FromAddr.sin_port );
 			*Str = appFromAnsi((ANSICHAR*)Buffer);
