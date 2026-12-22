@@ -724,6 +724,13 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		UObject* Object;
 		Bunch << Object;
 		AActor* InActor = Cast<AActor>( Object );
+		if( InActor && ((!InActor->bStatic && !InActor->bNoDelete) || InActor->GetLevel()!=Level) )
+		{
+			// A server names only the level's own lasting actors; others it describes by their class.
+			GWarn->Logf(TEXT("Received invalid actor %s"),InActor->GetFullName());
+			Broken = 1;
+			return;
+		}
 		if( InActor==NULL )
 		{
 			// Transient actor.
@@ -859,6 +866,11 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			FieldCache = Bunch.IsError() ? NULL : ClassCache->GetFromIndex( RepIndex );
 		}
 		unguard;
+
+		// An owner chain that comes back to the actor would never end.
+		for( AActor* Top=Actor->Owner; Top; Top=Top->Owner )
+			if( Top==Actor )
+				{Actor->Owner = NULL; break;}
 
 		// Process important changed properties. The script this runs may destroy the actor.
 		Actor->PostNetReceive();
