@@ -872,6 +872,9 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 	:	(PerObject && Outer!=GObjTransientPkg)
 	?	GetOuter()->GetName()
 	:	*GetClass()->ClassConfigName;
+	// A server's package names no path and no file type for a client's settings.
+	if( GIsRemoteClient && !InFilename && (appStrchr(Filename,'/') || appStrchr(Filename,'\\') || appStrchr(Filename,':') || appStrchr(Filename,'.')) )
+		return;
 	for( TFieldIterator<UProperty> It(GetClass()); It; ++It )
 	{
 		if( (It->PropertyFlags & Flags)==Flags )

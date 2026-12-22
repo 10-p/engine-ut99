@@ -549,6 +549,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		}
 		NotifyLevelChange();
 		GLevel = GEntry;
+		GIsRemoteClient = 0;
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
 		check(Client && Client->Viewports.Num());
 		MatchViewportsToActors( Client, GLevel, URL );
@@ -914,6 +915,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Handle pending level.
 	guard(ActivatePending);
+	GIsRemoteClient = Pending && Pending->NetDriver;
 	if( Pending )
 	{
 		check(Pending==GPendingLevel);

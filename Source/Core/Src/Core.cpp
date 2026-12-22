@@ -145,6 +145,7 @@ CORE_API UBOOL					GIsScriptable=0;				/* Whether script execution is allowed */
 CORE_API UBOOL					GIsEditor=0;					/* Whether engine was launched for editing */
 CORE_API UBOOL					GIsClient=0;					/* Whether engine was launched as a client */
 CORE_API UBOOL					GIsServer=0;					/* Whether engine was launched as a server, true if GIsClient */
+CORE_API UBOOL					GIsRemoteClient=0;				/* Whether the level played is a remote server's: its script may not write files or start programs here */
 CORE_API UBOOL					GIsCriticalError=0;				/* An appError() has occured */
 CORE_API UBOOL					GIsStarted=0;					/* Whether execution is happening from within main()/WinMain() */
 CORE_API UBOOL					GIsGuarded=0;					/* Whether execution is happening within main()/WinMain()'s try/catch handler */
