@@ -789,7 +789,12 @@ UBOOL UViewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	{
 		TCHAR Filename[64];
 		if( ParseToken( Cmd, Filename, ARRAY_COUNT(Filename), 0 ) )
-			ExecMacro( Filename, Ar );
+		{
+			if( appIsGamePath( Filename ) )
+				ExecMacro( Filename, Ar );
+			else
+				Ar.Logf( NAME_ExecWarning, TEXT("%s is outside of the game's folders"), Filename );
+		}
 		return 1;
 	}
 	else if( Console && Console->ScriptConsoleExec(Cmd,Ar,Actor) )

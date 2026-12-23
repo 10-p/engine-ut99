@@ -1407,9 +1407,11 @@ CORE_API const TCHAR* Localize( const TCHAR* Section, const TCHAR* Key, const TC
 		appStrcpy( Result, Key );
 		return Result;
 	}
+	// The package and the language are names, not paths.
+	Package = appFileNameOnly( Package );
 	const TCHAR* Stem = Package;
 	UBOOL LookedOutside = 0;
-	LangExt = LangExt ? LangExt : UObject::GetLanguage();
+	LangExt = appFileNameOnly( LangExt ? LangExt : UObject::GetLanguage() );
 TryAgain:
 	if( !GConfig->GetString( Section, Key, Result, 1024, *(FString(Stem) + TEXT(".") + LangExt) ) )
 	{
@@ -1432,7 +1434,8 @@ TryAgain:
 		if( !Optional )
 		{
 			debugf( NAME_Localization, TEXT("No localization: %s.%s.%s (%s)"), Package, Section, Key, LangExt );
-			appSprintf( Result, TEXT("<?%s?%s.%s.%s?>"), LangExt, Package, Section, Key );
+			// Names from scripts can be longer than the result.
+			appStrncpy( Result, *FString::Printf( TEXT("<?%s?%s.%s.%s?>"), LangExt, Package, Section, Key ), 1024 );
 		}
 	}
 	return Result;
@@ -1750,6 +1753,10 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
 
 	// Callers' results hold as many characters as Temp.
 	if( appStrlen(In)>=ARRAY_COUNT(Temp) )
+		return 0;
+
+	// Only from this computer while the game runs.
+	if( GIsRunning && !GIsEditor && (In[0]=='/' || In[0]=='\\') && (In[1]=='/' || In[1]=='\\') )
 		return 0;
 
 	// Don't return it if it's a library.
