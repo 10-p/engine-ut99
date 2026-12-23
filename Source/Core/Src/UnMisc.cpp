@@ -1479,6 +1479,25 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 #endif
 
 /*-----------------------------------------------------------------------------
+	Names from scripts and packages.
+-----------------------------------------------------------------------------*/
+
+//
+// The folders of the game come from the ini file alone: these settings stay as they are while the game runs.
+//
+CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key )
+{
+	return
+		GIsRunning
+	&&	!GIsEditor
+	&&	appStricmp( Section, TEXT("Core.System") )==0
+	&&	(	appStrnicmp( Key, TEXT("SavePath"),  8 )==0
+		||	appStrnicmp( Key, TEXT("CachePath"), 9 )==0
+		||	appStrnicmp( Key, TEXT("CacheExt"),  8 )==0
+		||	appStrnicmp( Key, TEXT("Paths"),     5 )==0 );
+}
+
+/*-----------------------------------------------------------------------------
 	High level file functions.
 -----------------------------------------------------------------------------*/
 
