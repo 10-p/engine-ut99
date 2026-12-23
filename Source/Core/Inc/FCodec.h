@@ -10,9 +10,11 @@ Revision history:
 	Coder/decoder base class.
 -----------------------------------------------------------------------------*/
 
+// Decode returns 0 for data that is damaged. It comes from downloads, so nothing in it can be relied on.
 class FCodec
 {
 public:
+	enum {MAX_DECODED_SIZE=1<<30};
 	virtual UBOOL Encode( FArchive& In, FArchive& Out )=0;
 	virtual UBOOL Decode( FArchive& In, FArchive& Out )=0;
 };
@@ -82,8 +84,8 @@ public:
 		{
 			INT First, Last;
 			In << DecompressLength << First << Last;
-			check(DecompressLength<=MAX_BUFFER_SIZE+1);
-			check(DecompressLength<=In.TotalSize()-In.Tell());
+			if( DecompressLength<0 || DecompressLength>MAX_BUFFER_SIZE || DecompressLength>=In.TotalSize()-In.Tell() || First<0 || First>DecompressLength )
+				return 0;
 			In.Serialize( &DecompressBuffer(0), ++DecompressLength );
 			for( i=0; i<257; i++ )
 				DecompressCount[ i ]=0;
@@ -162,8 +164,11 @@ public:
 			}
 			else if( ++Count==RLE_LEAD )
 			{
+				if( In.AtEnd() )
+					return 0;
 				In << C;
-				check(C>=2);
+				if( C<2 || Out.Tell()>MAX_DECODED_SIZE )
+					return 0;
 				while( C-->RLE_LEAD )
 					Out << B;
 				Count = 0;
@@ -214,18 +219,23 @@ private:
 				Writer << B;
 			}
 		}
-		void ReadTable( FBitReader& Reader )
+		// A table for bytes is never deeper than the number of bytes there are.
+		UBOOL ReadTable( FBitReader& Reader, INT Depth=0 )
 		{
+			if( Depth>255 || Reader.AtEnd() )
+				return 0;
 			if( Reader.ReadBit() )
 			{
-				Child.Add( 2 );
+				Child.AddZeroed( 2 );
 				for( INT i=0; i<Child.Num(); i++ )
 				{
 					Child( i ) = new FHuffman( -1 );
-					Child( i )->ReadTable( Reader );
+					if( !Child( i )->ReadTable( Reader, Depth+1 ) )
+						return 0;
 				}
 			}
 			else Ch = Arctor<BYTE>( Reader );
+			return !Reader.IsError();
 		}
 	};
 	static QSORT_RETURN CDECL CompareHuffman( const FHuffman** A, const FHuffman** B )
@@ -299,19 +309,25 @@ public:
 	UBOOL Decode( FArchive& In, FArchive& Out )
 	{
 		guard(FCodecHuffman::Decode);
-		INT Total;
+		INT Total=0;
+		if( In.TotalSize()-In.Tell()<=(INT)sizeof(Total) )
+			return 0;
 		In << Total;
 		TArray<BYTE> InArray( In.TotalSize()-In.Tell() );
 		In.Serialize( &InArray(0), InArray.Num() );
 		FBitReader Reader( &InArray(0), InArray.Num()*8 );
 		FHuffman Root(-1);
-		Root.ReadTable( Reader );
+		if( !Root.ReadTable( Reader ) || Total<0 || Total>MAX_DECODED_SIZE || (Root.Ch!=-1 && Total>0x100000) )	// A single letter takes no bits.
+			return 0;
 		while( Total-- > 0 )
 		{
-			check(!Reader.AtEnd());
 			FHuffman* Node = &Root;
 			while( Node->Ch==-1 )
+			{
+				if( Reader.AtEnd() )
+					return 0;
 				Node = Node->Child( Reader.ReadBit() );
+			}
 			BYTE B = Node->Ch;
 			Out << B;
 		}
@@ -381,21 +397,25 @@ class FCodecFull : public FCodec
 {
 private:
 	TArray<FCodec*> Codecs;
-	void Code( FArchive& In, FArchive& Out, INT Step, INT First, UBOOL (FCodec::*Func)(FArchive&,FArchive&) )
+	UBOOL Code( FArchive& In, FArchive& Out, INT Step, INT First, UBOOL (FCodec::*Func)(FArchive&,FArchive&) )
 	{
 		guard(FCodecFull::Code);
 		TArray<BYTE> InData, OutData;
+		UBOOL Good=0;
 		for( INT i=0; i<Codecs.Num(); i++ )
 		{
 			FBufferReader Reader(InData);
 			FBufferWriter Writer(OutData);
-			(Codecs(First + Step*i)->*Func)( *(i ? &Reader : &In), *(i<Codecs.Num()-1 ? &Writer : &Out) );
+			Good = (Codecs(First + Step*i)->*Func)( *(i ? &Reader : &In), *(i<Codecs.Num()-1 ? &Writer : &Out) );
+			if( !Good && Step<0 )
+				break;	// Encoding has no result.
 			if( i<Codecs.Num()-1 )
 			{
 				InData = OutData;
 				OutData.Empty();
 			}
 		}
+		return Good;
 		unguard;
 	}
 public:
@@ -409,8 +429,7 @@ public:
 	UBOOL Decode( FArchive& In, FArchive& Out )
 	{
 		guard(FCodecFull::Decode);
-		Code( In, Out, -1, Codecs.Num()-1, FCodec::Decode );
-		return 1;
+		return Code( In, Out, -1, Codecs.Num()-1, FCodec::Decode );
 		unguard;
 	}
 	void AddCodec( FCodec* InCodec )

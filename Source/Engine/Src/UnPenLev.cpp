@@ -126,6 +126,10 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 			Engine->Client->Viewports(0)->Console->eventConnectFailure( Text, *NewURL.String() );
 		}
 	}
+	else if( Success )
+	{
+		// The list of packages is complete, and downloads rely on it as it is.
+	}
 	else if( ParseCommand( &Text, TEXT("USES") ) )
 	{
 		// Dependency information.
