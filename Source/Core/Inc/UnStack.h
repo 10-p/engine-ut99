@@ -212,6 +212,8 @@ struct CORE_API FFrame : public FOutputDevice
 	void Serialize( const TCHAR* V, enum EName Event );
 	INT ReadInt();
 	UObject* ReadObject();
+	void SkipParms();
+	INT GetParmsSize();
 	FLOAT ReadFloat();
 	INT ReadWord();
 	FName ReadName();
