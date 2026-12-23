@@ -860,6 +860,17 @@ private:
 	{
 		guard(ULinkerLoad::CreateExport);
 
+		// An object can need another first, but not itself.
+		enum {MAX_DEPTH=512};
+		static INT Depth=0;
+		struct FDeeper
+		{
+			FDeeper()  {Depth++;}
+			~FDeeper() {Depth--;}
+		} Deeper;
+		if( Depth>MAX_DEPTH )
+			appErrorf( TEXT("The file %s is damaged: its objects need each other"), *Filename );
+
 		// Map the object into our table.
 		FObjectExport& Export = ExportMap( Index );
 		if( !Export._Object && (Export.ObjectFlags & _ContextFlags) )
