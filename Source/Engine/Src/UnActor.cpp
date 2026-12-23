@@ -972,6 +972,8 @@ void AActor::Serialize( FArchive& Ar )
 {
 	guard(AActor::Serialize);
 	Super::Serialize( Ar );
+	if( Ar.IsLoading() && GetStateFrame() && GetStateFrame()->LatentAction>=FIRST_PAWN_POLL && !IsA(APawn::StaticClass()) )
+		GetStateFrame()->LatentAction = 0;	// Only a pawn waits for that.
 	unguard;
 }
 

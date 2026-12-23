@@ -917,7 +917,7 @@ private:
 			if( Export._Object->IsA(UStruct::StaticClass()) && Export.SuperIndex!=0 )
 			{
 				UField* Super = (UField*)IndexToObject( Export.SuperIndex );
-				if( !Export._Object )
+				if( !Export._Object || (!(Export._Object->GetFlags() & RF_NeedLoad) && ((UStruct*)Export._Object)->SuperField!=Super) )
 					appErrorf( TEXT("The file %s is damaged: %s is there twice"), *Filename, *Export.ObjectName );
 				if( Super )
 					((UStruct*)Export._Object)->CheckSuper( Super );
