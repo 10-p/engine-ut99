@@ -287,9 +287,10 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 			}
 			*FileAr << PacketBytes;
 
-			// Read data from file.
-			FileAr->Serialize( Data, PacketBytes );
-			if( FileAr->IsError() )
+			// Read data from file. No packet is larger than Data.
+			if( PacketBytes<=sizeof(Data) )
+				FileAr->Serialize( Data, PacketBytes );
+			if( PacketBytes>sizeof(Data) || FileAr->IsError() )
 			{
 				debugf( NAME_DevNet, TEXT("Failed to read demo file packet") );
 				goto AtEnd;

@@ -1521,6 +1521,35 @@ CORE_API FString appConfigFileName( const TCHAR* Name )
 	unguard;
 }
 
+//
+// Whether a path stays in the folder of the game: it is relative to System and goes up only once, at its start.
+//
+CORE_API UBOOL appIsGamePath( const TCHAR* Path )
+{
+	guard(appIsGamePath);
+	if( *Path=='/' || *Path=='\\' || appStrchr(Path,':') )
+		return 0;
+	for( INT Part=0; ; Part++ )
+	{
+		// Windows ignores spaces and dots at the end of a name.
+		INT   Len=0, Dots=0;
+		UBOOL Others=0;
+		for( ; Path[Len] && Path[Len]!='/' && Path[Len]!='\\'; Len++ )
+		{
+			if( Path[Len]=='.' )
+				Dots++;
+			else if( Path[Len]!=' ' )
+				Others = 1;
+		}
+		if( Dots>1 && !Others && (Part || Len!=2) )
+			return 0;
+		if( !Path[Len] )
+			return 1;
+		Path += Len+1;
+	}
+	unguard;
+}
+
 /*-----------------------------------------------------------------------------
 	High level file functions.
 -----------------------------------------------------------------------------*/
