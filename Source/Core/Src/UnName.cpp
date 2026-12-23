@@ -63,6 +63,14 @@ FName::FName( const TCHAR* Name, EFindName FindType )
 		return;
 	}
 
+	// What does not fit in a name is left off.
+	TCHAR Short[NAME_SIZE];
+	if( appStrlen(Name)>=NAME_SIZE )
+	{
+		appStrncpy( Short, Name, NAME_SIZE );
+		Name = Short;
+	}
+
 	// Try to find the name in the hash.
 	INT iHash = appStrihash(Name) & (ARRAY_COUNT(NameHash)-1);
 	for( FNameEntry* Hash=NameHash[iHash]; Hash; Hash=Hash->HashNext )

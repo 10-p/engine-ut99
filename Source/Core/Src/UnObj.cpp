@@ -256,13 +256,19 @@ const TCHAR* UObject::GetPathName( UObject* StopOuter, TCHAR* Str ) const
 	TCHAR* Result = Str ? Str : appStaticString1024();
 	if( this!=StopOuter )
 	{
+		// The result has room for this many names and that of a class. Of an object that is inside of more, the inner ones are named.
+		enum {MAX_NAMES=14};
+		const UObject* Chain[MAX_NAMES];
+		INT Num=0;
+		for( const UObject* Object=this; Object && Object!=StopOuter && Num<MAX_NAMES; Object=Object->Outer )
+			Chain[Num++] = Object;
 		*Result = 0;
-		if( Outer!=StopOuter )
+		while( Num-->0 )
 		{
-			Outer->GetPathName( StopOuter, Result );
-			appStrcat( Result, TEXT(".") );
+			appStrcat( Result, Chain[Num]->GetName() );
+			if( Num )
+				appStrcat( Result, TEXT(".") );
 		}
-		appStrcat( Result, GetName() );
 	}
 	else appSprintf( Result, TEXT("None") );
 
@@ -4082,7 +4088,7 @@ void UObject::SetLanguage( const TCHAR* LangExt )
 	guard(UObject::SetLanguage);
 	if( appStricmp(LangExt,GLanguage)!=0 )
 	{
-		appStrcpy( GLanguage, LangExt );
+		appStrncpy( GLanguage, LangExt, ARRAY_COUNT(GObjCachedLanguage) );
 		appStrcpy( GNone,  LocalizeGeneral( TEXT("None"),  TEXT("Core")) );
 		appStrcpy( GTrue,  LocalizeGeneral( TEXT("True"),  TEXT("Core")) );
 		appStrcpy( GFalse, LocalizeGeneral( TEXT("False"), TEXT("Core")) );
