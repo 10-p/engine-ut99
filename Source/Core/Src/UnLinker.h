@@ -923,7 +923,14 @@ private:
 
 			// If it's a struct or class, set its parent.
 			if( Export._Object->IsA(UStruct::StaticClass()) && Export.SuperIndex!=0 )
-				((UStruct*)Export._Object)->SuperField = (UStruct*)IndexToObject( Export.SuperIndex );
+			{
+				UField* Super = (UField*)IndexToObject( Export.SuperIndex );
+				if( !Export._Object )
+					appErrorf( TEXT("The file %s is damaged: %s is there twice"), *Filename, *Export.ObjectName );
+				if( Super )
+					((UStruct*)Export._Object)->CheckSuper( Super );
+				((UStruct*)Export._Object)->SuperField = Super;
+			}
 
 			// If it's a class, bind it to C++.
 			if( Export._Object->IsA( UClass::StaticClass() ) )
