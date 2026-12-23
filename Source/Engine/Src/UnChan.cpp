@@ -256,6 +256,13 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 				break;
 			}
 		}
+		if( NumInRec>=RELIABLE_BUFFER )
+		{
+			// The other side sends no more than this before it waits: it does not follow the protocol.
+			debugf( NAME_DevNet, TEXT("Channel %i has too many waiting bunches"), ChIndex );
+			Connection->State = USOCK_Closed;
+			return;
+		}
 		FInBunch* New = new(TEXT("FInBunch"))FInBunch(Bunch);
 		New->Next     = *InPtr;
 		*InPtr        = New;
