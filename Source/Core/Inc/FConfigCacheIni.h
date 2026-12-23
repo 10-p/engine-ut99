@@ -78,10 +78,18 @@ public:
 		FString Text;
 		for( TIterator It(*this); It; ++It )
 		{
-			Text += FString::Printf( TEXT("[%s]\r\n"), *OneLine(It.Key()) );
+			Text += TEXT("[");
+			Text += OneLine( It.Key() );
+			Text += TEXT("]\r\n");
 			for( FConfigSection::TIterator It2(It.Value()); It2; ++It2 )
-				Text += FString::Printf( TEXT("%s=%s\r\n"), *OneLine(It2.Key()), *OneLine(It2.Value()) );
-			Text += FString::Printf( TEXT("\r\n") );
+			{
+				// Of any length.
+				Text += OneLine( It2.Key() );
+				Text += TEXT("=");
+				Text += OneLine( It2.Value() );
+				Text += TEXT("\r\n");
+			}
+			Text += TEXT("\r\n");
 		}
 		return appSaveStringToFile( Text, Filename );
 		unguard;
