@@ -219,20 +219,29 @@ CORE_API FArchive& operator<<( FArchive& Ar, FNameEntry& E )
 	{
 		check(Ar.IsLoading());
 		INT Count;
-		for( Count=0; ; Count++ )
+		for( Count=0; !Ar.IsError(); Count++ )
 		{
-			BYTE ACh;
+			BYTE ACh=0;
 			Ar << ACh;
-			E.Name[Count] = FromAnsi(ACh);
 			if( ACh == 0 )
 				break;
+			if( Count < NAME_SIZE-1 )
+				E.Name[Count] = FromAnsi(ACh);
 		}
-		E.Name[Count] = 0;
+		E.Name[Min<INT>(Count,NAME_SIZE-1)] = 0;
+		if( Count > NAME_SIZE-1 )
+			debugf( NAME_Warning, TEXT("A name with %i characters was cut: %s"), Count, E.Name );
 	}
 	else
 	{
-		FString Str( E.Name );
+		FString Str( Ar.IsLoading() ? TEXT("") : E.Name );
 		Ar << Str;
+		if( Str.Len() > NAME_SIZE-1 )
+		{
+			// The length comes from the file.
+			debugf( NAME_Warning, TEXT("A name with %i characters was cut: %s"), Str.Len(), *Str.Left(NAME_SIZE-1) );
+			Str = Str.Left( NAME_SIZE-1 );
+		}
 		appStrcpy( E.Name, *Str );
 	}
 	return Ar << E.Flags;

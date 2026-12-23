@@ -383,6 +383,7 @@ class ENGINE_API UTexture : public UBitmap
 // Information about a locked texture. Used for ease of rendering.
 //
 enum {MAX_MIPS=12};
+enum {MAX_TEXTURE_BITS=13, MAX_TEXTURE_SIZE=1<<MAX_TEXTURE_BITS};	// What a file can ask for.
 struct ENGINE_API FTextureInfo
 {
 	friend class UBitmap;

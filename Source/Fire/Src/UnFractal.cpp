@@ -3973,6 +3973,17 @@ void UFractalTexture::PostLoad()
 {
 	Super::PostLoad();
 
+	// A place is a byte in each direction, and rows are found by shifting.
+	if( !Mips.Num() || UBits<3 || UBits>8 || VBits<3 || VBits>8 || USize!=(1<<UBits) || VSize!=(1<<VBits) )
+	{
+		debugf( NAME_Warning, TEXT("%s has %i x %i pixels, which is not possible"), GetFullName(), USize, VSize );
+		UBits  = VBits  = 6;
+		USize  = VSize  = 1<<UBits;
+		UClamp = VClamp = USize;
+		Mips.Empty();
+		new(Mips)FMipmap( UBits, VBits );
+	}
+
 	UMask = USize - 1;
 	VMask = VSize - 1;
 }
@@ -4132,6 +4143,14 @@ void UFireTexture::PostLoad()
 			Sparks.Add( SparksLimit - Sparks.Num() );
 		}
 		//Sparks.Debug(); 
+	}
+
+	// The number of sparks and their places come from a file.
+	ActiveSparkNum = Clamp<INT>( ActiveSparkNum, 0, Sparks.Num() );
+	for( INT i=0; i<Sparks.Num(); i++ )
+	{
+		Sparks(i).X &= UMask;
+		Sparks(i).Y &= VMask;
 	}
 
 	unguard;
@@ -4319,6 +4338,14 @@ void UWaterTexture::PostLoad()
 		// initialize water to average height.
 		for( INT i=0; i< USize * VSize / 2; i++ )
 			SourceFields[i] = 128;
+	}
+
+	// The number of drops and their places come from a file. The water has half the size of the picture.
+	NumDrops = Clamp<INT>( NumDrops, 0, MaxDrops );
+	for( INT i=0; i<MaxDrops; i++ )
+	{
+		Drops[i].X &= UMask >> 1;
+		Drops[i].Y &= VMask >> 1;
 	}
 
 	unguard;

@@ -35,8 +35,9 @@ void ULevelBase::Serialize( FArchive& Ar )
 		Ar << DbNum << DbMax;
 		if( Ar.IsLoading() )
 		{
+			DbNum = Ar.CheckedCount( DbNum, sizeof(AActor*) );
 			Actors.Empty( DbNum );
-			Actors.Add( DbNum );
+			Actors.AddZeroed( DbNum );
 		}
 		for( INT i=0; i<Actors.Num(); i++ )
 			Ar << Actors(i);
@@ -149,6 +150,7 @@ void ULevel::PostLoad()
 		if( It->GetOuter()==GetOuter() )
 			It->XLevel = this;
 #endif
+	CheckLoaded();
 	unguard;
 }
 void ULevel::SetActorCollision( UBOOL bCollision )
@@ -206,7 +208,7 @@ void ULevel::Serialize( FArchive& Ar )
 		TArray<FString> Names, Items;
 		Ar << Names << Items;
 		TravelInfo = TMap<FString,FString>();
-		for( INT i=0; i<Names.Num(); i++ )
+		for( INT i=0; i<Names.Num() && i<Items.Num(); i++ )
 			TravelInfo.Set( *Names(i), *Items(i) );
 	}
 	if( Model && !Ar.IsTrans() )
@@ -215,6 +217,124 @@ void ULevel::Serialize( FArchive& Ar )
 		BrushTracker->CountBytes( Ar );
 
 	unguard;
+}
+
+//
+// Open a loaded chain of actors that comes back to one it has passed: whoever follows it looks for its end. Returns whether
+// it did.
+//
+template <class T> static UBOOL EndChain( T* First, T* T::*Next )
+{
+	T *Slow=First, *Fast=First;
+	do
+	{
+		if( !Fast || !(Fast->*Next) )
+			return 0;
+		Slow = Slow->*Next;
+		Fast = Fast->*Next->*Next;
+	} while( Slow!=Fast );
+
+	// Slow is one of a ring. With Ahead a round less one step before Behind, it is the ring's last one when Behind is the first.
+	T *Ahead=First, *Behind=First;
+	for( T* It=Slow->*Next; It!=Slow; It=It->*Next )
+		Ahead = Ahead->*Next;
+	while( Ahead->*Next!=Behind )
+	{
+		Ahead  = Ahead->*Next;
+		Behind = Behind->*Next;
+	}
+	Ahead->*Next = NULL;
+	return 1;
+}
+
+//
+// Whether a loaded level has what every use of a level counts on: its LevelInfo at the front, and a model.
+//
+UBOOL ULevel::IsPlayable()
+{
+	return Model && Actors.Num()>=2 && Actors(0) && Actors(0)->IsA(ALevelInfo::StaticClass());
+}
+
+//
+// Repair the numbers and links of loaded actors that native code follows without a look.
+//
+void ULevel::CheckLoaded()
+{
+	guard(ULevel::CheckLoaded);
+	INT Specs=0, Places=0, Rings=0, Lists=0;
+
+	// Paths join navigation points.
+	{for( INT i=0; i<ReachSpecs.Num(); i++ )
+	{
+		FReachSpec& Spec = ReachSpecs(i);
+		if( (Spec.Start && !Spec.Start->IsA(ANavigationPoint::StaticClass())) || (Spec.End && !Spec.End->IsA(ANavigationPoint::StaticClass())) )
+		{
+			Spec.Start = Spec.End = NULL;
+			Specs++;
+		}
+	}}
+
+	// The place an actor was saved in. It is found again when play begins, unless the level says that it has begun, as
+	// a saved game does.
+	ALevelInfo* Info  = IsPlayable() ? GetLevelInfo() : NULL;
+	ALevelInfo* Begun = Info && Info->bBegunPlay ? Info : NULL;
+	auto CheckRegion = [this,&Places,Begun]( FPointRegion& Region )
+	{
+		if( Begun && !Region.Zone )
+		{
+			Region.Zone = Begun;
+			Places++;
+		}
+		if( Region.ZoneNumber>=FBspNode::MAX_ZONES || (Region.iLeaf!=INDEX_NONE && (!Model || !Model->Leaves.IsValidIndex(Region.iLeaf))) )
+		{
+			Region.ZoneNumber = 0;
+			Region.iLeaf      = INDEX_NONE;
+			Places++;
+		}
+	};
+	{for( INT i=0; i<Actors.Num(); i++ )
+	{
+		AActor* Actor = Actors(i);
+		if( !Actor )
+			continue;
+		CheckRegion( Actor->Region );
+		if( Info && Actor->Level!=Info )
+		{
+			Actor->Level = Info;
+			Places++;
+		}
+		Rings += EndChain<AActor>( Actor, &AActor::Owner );
+		Rings += EndChain<AActor>( Actor, &AActor::Base );
+		if( Actor->IsA(APawn::StaticClass()) )
+		{
+			CheckRegion( ((APawn*)Actor)->FootRegion );
+			CheckRegion( ((APawn*)Actor)->HeadRegion );
+		}
+		else if( Actor->IsA(ANavigationPoint::StaticClass()) )
+		{
+			ANavigationPoint* Nav = (ANavigationPoint*)Actor;
+			INT* All[3] = { Nav->Paths, Nav->upstreamPaths, Nav->PrunedPaths };
+			for( INT j=0; j<3 && ReachSpecs.Num(); j++ )	// without paths nobody looks at the lists
+			{
+				for( INT k=0; k<16; k++ )
+				{
+					if( All[j][k]!=-1 && !ReachSpecs.IsValidIndex(All[j][k]) )
+					{
+						All[j][k] = -1;
+						Lists++;
+					}
+				}
+			}
+		}
+	}}
+	if( Info )
+	{
+		Rings += EndChain<ANavigationPoint>( Info->NavigationPointList, &ANavigationPoint::nextNavigationPoint );
+		Rings += EndChain<APawn>( Info->PawnList, &APawn::nextPawn );
+	}
+	if( Specs || Places || Rings || Lists )
+		debugf( NAME_Warning, TEXT("%s led to things that it does not have, repaired: %i paths, %i entries of path lists, %i places, %i rings of actors"), GetFullName(), Specs, Lists, Places, Rings );
+	unguardobj;
 }
 void ULevel::Destroy()
 {

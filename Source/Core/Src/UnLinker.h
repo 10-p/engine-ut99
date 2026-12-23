@@ -418,6 +418,38 @@ class ULinkerLoad : public ULinker, public FArchive
 		}
 		unguard;
 
+		// The tables refer to each other. Everything after this relies on that being right.
+		guard(CheckTables);
+		UBOOL Bad = 0;
+		for( INT i=0; i<ImportMap.Num(); i++ )
+			Bad |= ImportMap(i).PackageIndex>0 || ImportMap(i).PackageIndex<-ImportMap.Num();
+		for( INT i=0; i<ExportMap.Num(); i++ )
+		{
+			const FObjectExport& E = ExportMap(i);
+			Bad |= E.ClassIndex  <-ImportMap.Num() || E.ClassIndex  >ExportMap.Num();
+			Bad |= E.SuperIndex  <-ImportMap.Num() || E.SuperIndex  >ExportMap.Num();
+			Bad |= E.PackageIndex<0                || E.PackageIndex>ExportMap.Num();
+			Bad |= E.SerialSize<0 || (E.SerialSize>0 && (E.SerialOffset<0 || E.SerialOffset>Loader->TotalSize()-E.SerialSize));
+		}
+		for( INT i=0; i<ImportMap.Num() && !Bad; i++ )
+		{
+			// No object is inside of itself.
+			INT Depth=0;
+			for( INT j=ImportMap(i).PackageIndex; j && Depth<=1000; j=ImportMap(-j-1).PackageIndex )
+				Depth++;
+			Bad |= Depth>1000;
+		}
+		for( INT i=0; i<ExportMap.Num() && !Bad; i++ )
+		{
+			INT Depth=0;
+			for( INT j=ExportMap(i).PackageIndex; j && Depth<=1000; j=ExportMap(j-1).PackageIndex )
+				Depth++;
+			Bad |= Depth>1000;
+		}
+		if( Bad )
+			appThrowf( TEXT("The file %s is damaged"), *Filename );
+		unguard;
+
 		// Create export hash.
 		//warning: Relies on import & export tables, so must be done here.
 		{for( INT i=0; i<ARRAY_COUNT(ExportHash); i++ )

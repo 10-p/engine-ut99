@@ -204,6 +204,8 @@ class ENGINE_API ULevel : public ULevelBase
 	virtual INT TickDemoRecord( FLOAT DeltaSeconds );
 	virtual INT TickDemoPlayback( FLOAT DeltaSeconds );
 	virtual void UpdateTime( ALevelInfo* Info );
+	void CheckLoaded();		// of a loaded level
+	UBOOL IsPlayable();
 	virtual void WelcomePlayer( UNetConnection* Connection, TCHAR* Optional=TEXT("") );
 
 	// FNetworkNotify interface.

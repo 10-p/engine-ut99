@@ -198,6 +198,19 @@ FString FString::Printf( const TCHAR* Fmt, ... )
 	GET_VARARGS( TempStr, ARRAY_COUNT(TempStr), Fmt );
 	return FString(TempStr);
 }
+INT FArchive::CheckedCount( SQWORD Count, INT ElementSize )
+{
+	guardSlow(FArchive::CheckedCount);
+	const INT Size=TotalSize(), Left=Size!=INDEX_NONE ? Size-Tell() : MAXINT;
+	if( Count<0 || Count>Left || Count*ElementSize>MAXINT )
+	{
+		debugf( NAME_Warning, TEXT("Damaged data: %i elements of %i bytes, with %i bytes left to read"), (INT)Count, ElementSize, Left );
+		ArIsError = 1;
+		Count     = 0;
+	}
+	return (INT)Count;
+	unguardSlow;
+}
 CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 {
 	guard(FString<<);

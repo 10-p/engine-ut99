@@ -449,12 +449,14 @@ public:
 		if( sizeof(T)==1 )
 		{
 			// Serialize simple bytes which require no construction or destruction.
-			Ar << AR_INDEX(A.ArrayNum);
 			if( Ar.IsLoading() )
 			{
-				A.ArrayMax = A.ArrayNum;
+				INT NewNum;
+				Ar << AR_INDEX(NewNum);
+				A.ArrayMax = A.ArrayNum = Ar.CheckedCount( NewNum, sizeof(T) );
 				A.Realloc( sizeof(T) );
 			}
+			else Ar << AR_INDEX(A.ArrayNum);
 			Ar.Serialize( &A(0), A.Num() );
 		}
 		else if( Ar.IsLoading() )
@@ -462,6 +464,7 @@ public:
 			// Load array.
 			INT NewNum;
 			Ar << AR_INDEX(NewNum);
+			NewNum = Ar.CheckedCount( NewNum, sizeof(T) );
 			A.Empty( NewNum );
 			for( INT i=0; i<NewNum; i++ )
 				Ar << *new(A)T;

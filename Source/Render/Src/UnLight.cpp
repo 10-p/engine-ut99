@@ -645,7 +645,7 @@ void FLightManager::Merge( FTextureInfo& Tex, BYTE Effect, INT Key, FLightInfo* 
 		// Execute merge-time effects.
 		if( FXDetect )
 		{
-			BYTE Temp[1024];
+			BYTE Temp[MAX_LIGHTMAP_SIZE];
 			NewSrc = Temp;
 			if( Effect==LE_TorchWaver )
 			{

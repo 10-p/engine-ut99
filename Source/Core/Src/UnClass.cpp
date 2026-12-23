@@ -593,30 +593,33 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* Defau
 			{
 				debugf( NAME_Warning, TEXT("Property %s of %s not found"), *Tag.Name, GetFullName() );
 			}
+			else if( Tag.ArrayIndex<0 || Tag.ArrayIndex>=Property->ArrayDim )
+			{
+				debugf( NAME_Warning, TEXT("Array bounds in %s of %s: %i/%i"), *Tag.Name, GetName(), Tag.ArrayIndex, Property->ArrayDim );
+			}
 			else if( Tag.Type==NAME_StringProperty && Property->GetID()==NAME_StrProperty )
 			{
 				//oldver: Upgrade fixed-length strings to dynamic strings
 				TCHAR Temp[255];
 				INT Count, MaxCount=Tag.Size ? Tag.Size+1 : ARRAY_COUNT(Temp);
-				for( Count=0; Count<MaxCount-1; Count++ )
+				for( Count=0; Count<MaxCount-1 && !Ar.IsError(); Count++ )
 				{
-					BYTE ACh;
+					BYTE ACh=0;
 					Ar << ACh;
-					Temp[Count] = FromAnsi(ACh);
-					if( Temp[Count] == 0 )
+					if( ACh == 0 )
 						break;
+					if( Count < (INT)ARRAY_COUNT(Temp)-1 )
+						Temp[Count] = FromAnsi(ACh);
 				}
-				Temp[Count] = 0;
+				Temp[Min<INT>(Count,ARRAY_COUNT(Temp)-1)] = 0;
+				if( Count > (INT)ARRAY_COUNT(Temp)-1 )
+					debugf( NAME_Warning, TEXT("%s of %s has %i characters, it was cut"), *Tag.Name, GetName(), Count );
 				*(FString*)(Data + Property->Offset + Tag.ArrayIndex * Property->ElementSize ) = Temp;
 				continue;
 			}
 			else if( Tag.Type!=Property->GetID() )
 			{
 				debugf( NAME_Warning, TEXT("Type mismatch in %s of %s: file %i, class %i"), *Tag.Name, GetName(), Tag.Type, Property->GetID() );
-			}
-			else if( Tag.ArrayIndex>=Property->ArrayDim )
-			{
-				debugf( NAME_Warning, TEXT("Array bounds in %s of %s: %i/%i"), *Tag.Name, GetName(), Tag.ArrayIndex, Property->ArrayDim );
 			}
 			else if( Tag.Type==NAME_StructProperty && Tag.ItemName!=CastChecked<UStructProperty>(Property)->Struct->GetFName() )
 			{
@@ -696,6 +699,8 @@ void UStruct::Serialize( FArchive& Ar )
 	Ar << ScriptSize;
 	if( Ar.IsLoading() )
 	{
+		if( ScriptSize < 0 )
+			appErrorf( TEXT("%s is damaged: its code has the size %i"), GetFullName(), ScriptSize );
 		Script.Empty();
 		Script.Add( ScriptSize );
 	}
@@ -1181,10 +1186,13 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 {
 	EExprToken Expr=(EExprToken)0;
 	guard(SerializeExpr);
+
+	// The size of the code comes from the file. What follows it cannot be read if an instruction does not fit in, so this has to end here.
+	#define XFER_ROOM(n) {if( iCode<0 || (INT)(n)>Script.Num()-iCode ) appErrorf( TEXT("%s is damaged: its code ends in the middle of an instruction"), GetFullName() );}
 	#ifdef PLATFORM_DREAMCAST
-	#define XFER(T) {XferAligned(Ar, (T*)&Script(iCode)); iCode += sizeof(T);}
+	#define XFER(T) {XFER_ROOM(sizeof(T)); XferAligned(Ar, (T*)&Script(iCode)); iCode += sizeof(T);}
 	#else
-	#define XFER(T) {Ar << *(T*)&Script(iCode); iCode += sizeof(T); }
+	#define XFER(T) {XFER_ROOM(sizeof(T)); Ar << *(T*)&Script(iCode); iCode += sizeof(T); }
 	#endif
 	// An object reference: a 4-byte slot holding the object's index (UObject::GetScriptObject), on every
 	// pointer width. The archive is handed the object itself -- loading resolves it from the
@@ -1192,6 +1200,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 	// replacing archive may hand back another -- and the slot is rewritten from whatever comes back.
 	#define XFER_OBJ \
 	{ \
+		XFER_ROOM(sizeof(INT)); \
 		UObject* Obj = NULL; \
 		if( !Ar.IsLoading() ) \
 		{ \
