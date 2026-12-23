@@ -2462,7 +2462,8 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 			{
 				if( It->IsIn(Pkg) )
 				{
-					TCHAR Temp[1024], TempKey[1024], TempValue[1024], *Value;
+					TCHAR TempKey[1024];
+					FString Value;
 					UClass* Class = Cast<UClass>( *It );
 					if( Class )
 					{
@@ -2470,7 +2471,7 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 						for( TFieldIterator<UProperty> ItP(Class); ItP; ++ItP )
 							if( ItP->PropertyFlags & CPF_Localized )
 								for( INT i=0; i<ItP->ArrayDim; i++ )
-									if( ItP->ExportText( i, Value=Temp, &Class->Defaults(0), ItP->GetOuter()!=Class ? &Class->GetSuperClass()->Defaults(0) : NULL, 0 ) )
+									if( ItP->ExportText( i, Value, &Class->Defaults(0), ItP->GetOuter()!=Class ? &Class->GetSuperClass()->Defaults(0) : NULL, 0 ) )
 									{
 										const TCHAR* Key = ItP->GetName();
 										if( ItP->ArrayDim!=1 )
@@ -2478,12 +2479,9 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 											appSprintf( TempKey, TEXT("%s[%i]"), ItP->GetName(), i );
 											Key = TempKey;
 										}
-										if( Value[0]==' ' || (*Value&&Value[appStrlen(TempValue)-1]==' ') )
-										{
-											appSprintf( TempValue, TEXT("\"%s\""), Value );
-											Value = TempValue;
-										}
-										GConfig->SetString( Class->GetName(), Key, Value, Loc );
+										if( Value.Left(1)==TEXT(" ") || Value.Right(1)==TEXT(" ") )
+											Value = FString(TEXT("\"")) + Value + TEXT("\"");
+										GConfig->SetString( Class->GetName(), Key, *Value, Loc );
 									}
 					}
 					else
@@ -2492,7 +2490,7 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 						for( TFieldIterator<UProperty> ItP(It->GetClass()); ItP; ++ItP )
 							if( ItP->PropertyFlags & CPF_Localized )
 								for( INT i=0; i<ItP->ArrayDim; i++ )
-									if( ItP->ExportText( i, Value=Temp, (BYTE*)*It, &It->GetClass()->Defaults(0), 0 ) )
+									if( ItP->ExportText( i, Value, (BYTE*)*It, &It->GetClass()->Defaults(0), 0 ) )
 									{
 										const TCHAR* Key = ItP->GetName();
 										if( ItP->ArrayDim!=1 )
@@ -2500,12 +2498,9 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 											appSprintf( TempKey, TEXT("%s[%i]"), ItP->GetName(), i );
 											Key = TempKey;
 										}
-										if( Value[0]==' ' || (*Value&&Value[appStrlen(TempValue)-1]==' ') )
-										{
-											appSprintf( TempValue, TEXT("\"%s\""), Value );
-											Value = TempValue;
-										}
-										GConfig->SetString( It->GetName(), Key, Value, Loc );
+										if( Value.Left(1)==TEXT(" ") || Value.Right(1)==TEXT(" ") )
+											Value = FString(TEXT("\"")) + Value + TEXT("\"");
+										GConfig->SetString( It->GetName(), Key, *Value, Loc );
 									}
 					}
 				}

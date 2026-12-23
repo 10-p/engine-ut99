@@ -3487,7 +3487,7 @@ void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 	UProperty* Property=FindField<UProperty>( Class, *PropName );
 	if( Property && (Property->GetFlags() & RF_Public) )
 	{
-		TCHAR Temp[1024]=TEXT("");//!!
+		FString Temp;
 		Property->ExportText( 0, Temp, (BYTE*)this, (BYTE*)this, PPF_Localized );
 		*(FString*)Result = Temp;
 	}
