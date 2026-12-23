@@ -1226,6 +1226,12 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			appSprintf( Error, LocalizeError(TEXT("NetOpen")) );
 			Close();
 		}
+		else if( Transfered+Bunch.GetNumBytes()>Info.FileSize )
+		{
+			// More than the server said there is.
+			appSprintf( Error, LocalizeError("NetSize") );
+			Close();
+		}
 		else
 		{
 			FileAr->Serialize( Bunch.GetData(), Bunch.GetNumBytes() );
