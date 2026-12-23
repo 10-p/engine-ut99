@@ -64,6 +64,8 @@ struct CORE_API FObjectExport
 		Ar << AR_INDEX(E.SerialSize);
 		if( E.SerialSize )
 			Ar << AR_INDEX(E.SerialOffset);
+		else if( Ar.IsLoading() )
+			E.SerialOffset = 0;
 
 		return Ar;
 		unguard;
@@ -112,8 +114,9 @@ struct CORE_API FObjectImport
 		Ar << I.ObjectName;
 		if( Ar.IsLoading() )
 		{
-			I.SourceIndex = INDEX_NONE;
-			I.XObject     = NULL;
+			I.SourceIndex  = INDEX_NONE;
+			I.SourceLinker = NULL;
+			I.XObject      = NULL;
 		}
 		return Ar;
 
