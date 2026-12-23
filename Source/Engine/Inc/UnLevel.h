@@ -152,6 +152,7 @@ class ENGINE_API ULevel : public ULevelBase
 	class FMovingBrushTrackerBase* BrushTracker;
 	AActor* FirstDeleted;
 	struct FActorLink* NewlySpawned;
+	struct FActorLink* TickingSpawned;	// What is left of the spawned actors that Tick is going through.
 	UBOOL InTick, Ticked;
 	INT iFirstDynamicActor, NetTag;
 	BYTE ZoneDist[64][64];

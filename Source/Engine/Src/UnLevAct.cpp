@@ -418,6 +418,18 @@ void ULevel::CleanupDestroyed( UBOOL bForce )
 	if( GIsEditor )
 		return;
 
+	// Script can come here in the middle of a tick, by saving the game. What it spawned waits to be ticked.
+	guard(ForgetSpawned);
+	if( InTick )
+	{
+		FActorLink* Lists[2] = { NewlySpawned, TickingSpawned };
+		for( INT i=0; i<ARRAY_COUNT(Lists); i++ )
+			for( FActorLink* Link=Lists[i]; Link; Link=Link->Next )
+				if( Link->Actor && Link->Actor->bDeleteMe )
+					Link->Actor = NULL;
+	}
+	unguard;
+
 	guard(FinishDestroyedActors);
 	while( FirstDeleted!=NULL )
 	{
