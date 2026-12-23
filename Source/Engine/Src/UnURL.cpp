@@ -463,14 +463,12 @@ void FURL::SaveURLConfig( const TCHAR* Section, const TCHAR* Item, const TCHAR* 
 	guard(FURL::SaveURLConfig);
 	for( INT i=0; i<Op.Num(); i++ )
 	{
-		TCHAR Temp[1024];
-		appStrcpy( Temp, *Op(i) );
-		TCHAR* Value = appStrchr(Temp,'=');
+		const TCHAR* Value = appStrchr(*Op(i),'=');
 		if( Value )
 		{
-			*Value++ = 0;
-			if( appStricmp(Temp,Item)==0 )
-				GConfig->SetString( Section, Temp, Value, Filename );
+			const FString Name = Op(i).Left( Value-*Op(i) );
+			if( appStricmp(*Name,Item)==0 )
+				GConfig->SetString( Section, *Name, Value+1, Filename );
 		}
 	}
 	unguard;

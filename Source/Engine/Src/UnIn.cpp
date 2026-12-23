@@ -460,9 +460,7 @@ const TCHAR* UInput::GetKeyName( EInputKey Key ) const
 int UInput::FindKeyName( const TCHAR* KeyName, EInputKey& iKey ) const
 {
 	guard(UInput::FindKeyName);
-	TCHAR Temp[256];
-	appSprintf( Temp, TEXT("IK_%s"), KeyName );
-	FName N( Temp, FNAME_Find );
+	FName N( *(FString(TEXT("IK_"))+KeyName), FNAME_Find );
 	if( N != NAME_None )
 		return InputKeys->Names.FindItem( N, *(INT*)&iKey );
 	return 0;
