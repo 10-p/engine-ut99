@@ -335,6 +335,8 @@ CORE_API extern UBOOL					GIsEditor;
 CORE_API extern UBOOL					GIsClient;
 CORE_API extern UBOOL					GIsServer;
 CORE_API extern UBOOL					GIsRemoteClient;
+CORE_API UBOOL appServerScript();
+CORE_API UBOOL appServerPackage( const TCHAR* Filename );
 CORE_API extern UBOOL					GIsCriticalError;
 CORE_API extern UBOOL					GIsStarted;
 CORE_API extern UBOOL					GIsRunning;

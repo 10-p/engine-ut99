@@ -242,9 +242,9 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
 #ifndef PLATFORM_DREAMCAST
-		if( GIsRemoteClient )
+		if( appServerScript() )
 		{
-			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server.") );
+			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server, or after one has sent a package.") );
 			return 1;
 		}
 		debugf( TEXT("Relaunch: %s"), Cmd );

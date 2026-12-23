@@ -348,6 +348,7 @@ class ULinkerLoad : public ULinker, public FArchive
 	{
 		guard(ULinkerLoad::ULinkerLoad);
 		debugf( TEXT("Loading: %s"), InParent->GetFullName() );
+		UBOOL ServerSent = appServerPackage( InFilename );
 		Loader = GFileManager->CreateFileReader( InFilename, 0, GError );
 		if( !Loader )
 			// Name the file: with exceptions disabled this throw is fatal and the last thing the log says.
@@ -378,7 +379,7 @@ class ULinkerLoad : public ULinker, public FArchive
 		ArVer = Summary.GetFileVersion();
 		ArLicenseeVer = Summary.GetFileVersionLicensee();
 		if( Cast<UPackage>(LinkerRoot) )
-			Cast<UPackage>(LinkerRoot)->PackageFlags = Summary.PackageFlags;
+			Cast<UPackage>(LinkerRoot)->PackageFlags = Summary.PackageFlags | (ServerSent ? PKG_Unsecure : 0);
 		unguard;
 
 		// Check tag.

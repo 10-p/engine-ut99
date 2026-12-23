@@ -145,7 +145,7 @@ CORE_API UBOOL					GIsScriptable=0;				/* Whether script execution is allowed */
 CORE_API UBOOL					GIsEditor=0;					/* Whether engine was launched for editing */
 CORE_API UBOOL					GIsClient=0;					/* Whether engine was launched as a client */
 CORE_API UBOOL					GIsServer=0;					/* Whether engine was launched as a server, true if GIsClient */
-CORE_API UBOOL					GIsRemoteClient=0;				/* Whether the level played is a remote server's: its script may not write files or start programs here */
+CORE_API UBOOL					GIsRemoteClient=0;				/* Whether the level played is a remote server's: see appServerScript */
 CORE_API UBOOL					GIsCriticalError=0;				/* An appError() has occured */
 CORE_API UBOOL					GIsStarted=0;					/* Whether execution is happening from within main()/WinMain() */
 CORE_API UBOOL					GIsGuarded=0;					/* Whether execution is happening within main()/WinMain()'s try/catch handler */
@@ -183,6 +183,35 @@ CORE_API UBOOL GTimestamp=0;
 UBOOL GNoGC=0;
 UBOOL GCheckConflicts=0;
 UBOOL GExitPurge=0;
+
+/*-----------------------------------------------------------------------------
+	Script of a remote server.
+-----------------------------------------------------------------------------*/
+
+// Whether this run has opened a package a server sent. Stays on until the program exits: an object of the package may
+// outlive the visit.
+static UBOOL GServerPackageOpened=0;
+
+//
+// Whether script of a remote server may be running on this client. Such script writes no file at a place it chooses
+// and starts no program.
+//
+CORE_API UBOOL appServerScript()
+{
+	return GIsRemoteClient || (GServerPackageOpened && GIsClient);
+}
+
+//
+// Whether a package file about to be opened came from a server. A download keeps one of these two file types, by
+// whatever path or setting it is reached.
+//
+CORE_API UBOOL appServerPackage( const TCHAR* Filename )
+{
+	for( ; *Filename; Filename++ )
+		if( !appStrnicmp(Filename,TEXT(".uxx"),4) || !appStrnicmp(Filename,TEXT(".tmp"),4) )
+			return GServerPackageOpened = 1;
+	return 0;
+}
 
 /*-----------------------------------------------------------------------------
 	Package implementation.
