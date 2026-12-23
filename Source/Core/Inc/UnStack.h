@@ -16,6 +16,7 @@ class UStruct;
 enum {MAX_STRING_CONST_SIZE		= 256               };
 enum {MAX_CONST_SIZE			= 16 *sizeof(TCHAR) };
 enum {MAX_FUNC_PARMS			= 16                };
+enum {MAX_SCRIPT_BUFFER		= 1024              };	// Room for a value that nobody wants.
 
 //
 // UnrealScript intrinsic return value declaration.
