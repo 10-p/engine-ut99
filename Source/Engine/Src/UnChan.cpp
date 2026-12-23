@@ -555,6 +555,28 @@ void UActorChannel::Init( UNetConnection* InConnection, INT InChannelIndex, INT 
 }
 
 //
+// Whether the server takes a client's call now: a new start of the map once the match has ended for that player
+// (the script only has the client check it), and one path marker a second.
+//
+UBOOL UActorChannel::AcceptsCall( FName Message )
+{
+	guard(UActorChannel::AcceptsCall);
+	if( appStricmp(*Message,TEXT("ServerReStartGame"))==0 )
+	{
+		FStateFrame* Frame = Actor->GetStateFrame();
+		return Frame && Frame->StateNode && appStricmp(Frame->StateNode->GetName(),TEXT("GameEnded"))==0;
+	}
+	if( appStricmp(*Message,TEXT("ShowPath"))==0 )
+	{
+		if( Connection->Driver->Time < NextMarkerTime )
+			return 0;
+		NextMarkerTime = Connection->Driver->Time + 1.0;
+	}
+	return 1;
+	unguard;
+}
+
+//
 // Set the closing flag.
 //
 void UActorChannel::SetClosingFlag()
@@ -912,6 +934,11 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				if( !Val || !Actor->bNetOwner )
 				{
 					debugf( NAME_DevNet, TEXT("Received unwanted function %s in %s"), *Message, Actor->GetFullName() );
+					Ignore = 1;
+				}
+				else if( !AcceptsCall(Message) )
+				{
+					debugf( NAME_DevNet, TEXT("Ignored %s in %s: not now"), *Message, Actor->GetFullName() );
 					Ignore = 1;
 				}
 				unguard;
