@@ -490,6 +490,29 @@ void UTexture::Destroy()
 }
 IMPLEMENT_CLASS(UTexture);
 
+//
+// For a texture that code draws into, going by the texture's size: it is a power of two on each side, and the first picture
+// has that size. A loaded one of which this is not true starts anew, empty.
+//
+void UTexture::CheckDrawn( INT MinSize, INT MaxSize )
+{
+	guard(UTexture::CheckDrawn);
+	bParametric = 1;
+	if( Mips.Num() )
+		Mips(0).DataArray.Load();
+	if
+	(	!HasTexels() || USize<MinSize || USize>MaxSize || VSize<MinSize || VSize>MaxSize
+	||	UBits>MAX_TEXTURE_BITS || USize!=1<<UBits || VBits>MAX_TEXTURE_BITS || VSize!=1<<VBits )
+	{
+		debugf( NAME_Warning, TEXT("%s has %i x %i pixels, %i pictures and format %i: it starts empty"), GetFullName(), USize, VSize, Mips.Num(), (INT)Format );
+		Format = TEXF_P8;
+		USize  = 1 << appCeilLogTwo( Clamp<INT>(USize,MinSize,MaxSize) );
+		VSize  = 1 << appCeilLogTwo( Clamp<INT>(VSize,MinSize,MaxSize) );
+		UTexture::Init( USize, VSize );
+	}
+	unguardobj;
+}
+
 /*---------------------------------------------------------------------------------------
 	UTexture mipmap generation.
 ---------------------------------------------------------------------------------------*/

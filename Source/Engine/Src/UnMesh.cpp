@@ -120,6 +120,28 @@ void UMesh::LoadFrames()
 			}
 		if( Bad )
 			debugf( NAME_Warning, TEXT("%s has %i triangle(s) with vertices or textures that are not there"), GetFullName(), Bad );
+
+		// The triangles around each vertex, which its normal is made of. A mesh with levels of detail has no such lists.
+		if( !IsA(ULodMesh::StaticClass()) )
+		{
+			Connects .Load();
+			VertLinks.Load();
+			UBOOL Intact = Connects.Num()>=FrameVerts;
+			for( INT i=0; i<Connects.Num() && Intact; i++ )
+			{
+				const FMeshVertConnect& C = Connects(i);
+				Intact = C.NumVertTriangles>=0 && C.TriangleListOffset>=0 && C.TriangleListOffset<=VertLinks.Num() && C.NumVertTriangles<=VertLinks.Num()-C.TriangleListOffset;
+			}
+			for( INT i=0; i<VertLinks.Num() && Intact; i++ )
+				Intact = VertLinks(i)>=0 && VertLinks(i)<Tris.Num();
+			if( !Intact )
+			{
+				debugf( NAME_Warning, TEXT("%s links its vertices to triangles that are not there: it is shaded flat"), GetFullName() );
+				Connects.Empty();
+				Connects.AddZeroed( FrameVerts );
+				VertLinks.Empty();
+			}
+		}
 	}
 	unguardobj;
 }
