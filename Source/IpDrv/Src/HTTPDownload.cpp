@@ -249,6 +249,13 @@ void UHTTPDownload::Tick()
 	case HTTP_ReceivingHeader:
 	{
 		FetchData();
+		if( Headers.Num()>256 || ReceivedData.Num()>65536 )
+		{
+			// No server has that much to say before the file.
+			DownloadError( *FString::Printf( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), *DownloadURL.String() ) );
+			HTTPState = HTTP_Closed;
+			return;
+		}
 		for( INT i=0; i<ReceivedData.Num(); i++ )
 		{
 			if( ReceivedData(i)==13 || ReceivedData(i)==10 )

@@ -82,6 +82,14 @@ void UDownload::ReceiveData( BYTE* Data, INT Count )
 	}
 	if( Count > 0 )
 	{
+		// No more than the server said there is; a compressed file can be a little larger than what is in it.
+		const INT Limit = IsCompressed ? Info->FileSize + Info->FileSize/4 + 65536 : Info->FileSize;
+		if( *Error || Count>Limit-Transfered )
+		{
+			if( !*Error )
+				DownloadError( LocalizeError("NetSize") );
+			return;
+		}
 		RecvFileAr->Serialize( Data, Count );
 		if( RecvFileAr->IsError() )
 		{
@@ -103,7 +111,7 @@ void UDownload::ReceiveData( BYTE* Data, INT Count )
 void UDownload::DownloadError( const TCHAR* InError )
 {
 	guard(UDownload::DownloadError);
-	appStrcpy( Error, InError );
+	appStrncpy( Error, InError, ARRAY_COUNT(Error) );
 	unguard;
 }
 void UDownload::DownloadDone()
@@ -147,8 +155,9 @@ void UDownload::DownloadDone()
 		}
 		else
 		{
-			INT Signature;
-			*CFileAr << Signature;
+			INT Signature=0;
+			if( CFileAr->TotalSize()>=(INT)sizeof(Signature) )
+				*CFileAr << Signature;
 			if( Signature!=1234 && Signature!=5678 )
 			{
 				DownloadError( LocalizeError("NetSize") );
@@ -166,7 +175,8 @@ void UDownload::DownloadDone()
 				if( Signature==5678 )
 					Codec.AddCodec(new FCodecRLE);
 				Codec.AddCodec(new FCodecHuffman);
-				Codec.Decode( *CFileAr, *UFileAr );
+				if( CFileAr->IsError() || !Codec.Decode( *CFileAr, *UFileAr ) )
+					DownloadError( LocalizeError("NetSize") );
 			}
 		}
 		if( CFileAr )

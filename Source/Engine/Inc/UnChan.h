@@ -164,7 +164,9 @@ class ENGINE_API UFileChannel : public UChannel
 	// Send Variables.
 	FArchive*			SendFileAr;		 // File being sent.
 	TCHAR				SrcFilename[256];// Filename being sent.
-	INT					PackageIndex;	 // Index of package in map.
+	INT					PackageIndex;	 // Index of package in map, when the channel was opened.
+	FGuid				SendGuid;		 // Package being sent.
+	INT					SendSize;		 // Its size.
 	INT					SentData;		 // Number of bytes sent.
 
 	// Constructor.

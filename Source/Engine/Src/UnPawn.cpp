@@ -380,13 +380,9 @@ void APawn::execCheckValidSkinPackage( FFrame& Stack, RESULT_DECL )
 	}
 	else
 	{
-		// v436 exports into an unbounded 2048-character buffer; a larger one avoids an overrun on a
-		// very long ServerPackages list.
-		TCHAR PackagesText[4096];
-		appMemzero( PackagesText, sizeof(PackagesText) );
+		FString ServerPackagesText;
 		if( EngineClass->Defaults.Num() )
-			PackagesProperty->ExportText( 0, PackagesText, &EngineClass->Defaults(0), &EngineClass->Defaults(0), PPF_Localized );
-		FString ServerPackagesText = PackagesText;
+			PackagesProperty->ExportText( 0, ServerPackagesText, &EngineClass->Defaults(0), &EngineClass->Defaults(0), PPF_Localized );
 		if( SkinPack.InStr(*ServerPackagesText)==0 )
 		{
 			bProscribed = 1;
