@@ -153,7 +153,8 @@ system and the network transport at run time.
   writes no stat log, starts no program (`RELAUNCH` and the commandlets included), opens outside addresses only as http
   and https, records demos only by a plain file name, saves settings only to a plain ini name, and leaves
   `[Engine.StatLog]` and `[Core.System]` as they are. A server's level is never saved. Servers are not limited, nor is a
-  client that has only met installed packages once it has left.
+  client that has only met installed packages once it has left. The `set` command never changes those two sections:
+  they are edited in the ini.
 - **New connections.** A server on UDP takes 60 new connections per address and minute, then ignores that address until
   the minute is over: `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (0 or no key is 60, a negative value no limit).
 - **Settings from outside.** `-ini:<File>:[<Section>]:<Key>=<Value>` (`User`/`System` name the user and system inis)
