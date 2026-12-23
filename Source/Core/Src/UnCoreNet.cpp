@@ -250,7 +250,7 @@ void UPackageMap::Compute()
 		Info.ObjectCount      = Info.Linker->ExportMap.Num();
 		Info.NameCount        = Info.Linker->NameMap.Num();
 		Info.LocalGeneration  = Info.Linker->Summary.Generations.Num();
-		if( Info.RemoteGeneration==0 )
+		if( Info.RemoteGeneration<=0 )
 		{
 			Info.RemoteGeneration = Info.LocalGeneration;
 		}

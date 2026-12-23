@@ -701,6 +701,7 @@ void ATcpLink::execReadBinary( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(Count);
 	P_GET_ARRAY_REF(BYTE,B);
 	P_FINISH;
+	Count = Min<INT>( Count, 255 );	// B's size
 
 	int BytesReceived;
 

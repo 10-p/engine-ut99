@@ -862,6 +862,12 @@ void UObject::LoadLocalized( UBOOL Propagate, UClass* Class )
 //warning: Must be safe on class-default metaobjects.
 //!!may benefit from hierarchical propagation, deleting keys that match superclass...not sure what's best yet.
 //
+// The settings that name programs to start and folders to write and clean keep their values while script of a server
+// may be running.
+static UBOOL IsKeptSection( const TCHAR* Section )
+{
+	return appServerScript() && (!appStricmp(Section,TEXT("Core.System")) || !appStricmp(Section,TEXT("Engine.StatLog")));
+}
 void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 {
 	guard(UObject::SaveConfig);
@@ -872,15 +878,21 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 	:	(PerObject && Outer!=GObjTransientPkg)
 	?	GetOuter()->GetName()
 	:	*GetClass()->ClassConfigName;
+	// A server's package names no path and no file type for a client's settings.
+	if( appServerScript() && !InFilename && (appStrchr(Filename,'/') || appStrchr(Filename,'\\') || appStrchr(Filename,':') || appStrchr(Filename,'.')) )
+		return;
 	for( TFieldIterator<UProperty> It(GetClass()); It; ++It )
 	{
 		if( (It->PropertyFlags & Flags)==Flags )
 		{
-			TCHAR TempKey[256], Value[1024]=TEXT("");
+			TCHAR TempKey[256];
+			FString Value;
 			const TCHAR*    Key     = It->GetName();
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
+			if( IsKeptSection(Section) )
+				continue;
 			if( Array )
 			{
 				TMultiMap<FString,FString>* Sec = GConfig->GetSectionPrivate( Section, 1, 0, Filename );
@@ -890,10 +902,10 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 				INT     Size = Array->Inner->ElementSize;
 				for( INT i=0; i<Ptr->Num(); i++ )
 				{
-					TCHAR Buffer[1024]=TEXT("");
-					BYTE* Dest = (BYTE*)Ptr->GetData() + i*Size;
-					Array->Inner->ExportTextItem( Buffer, Dest, Dest, 0 );
-					Sec->Add( Key, Buffer );
+					FString Buffer;
+					BYTE* Dest = (BYTE*)Ptr->GetData() + i*Size - Array->Inner->Offset;
+					Array->Inner->ExportTextString( 0, Buffer, Dest, Dest, 0 );
+					Sec->Add( Key, *Buffer );
 				}
 			}
 			else if( Map )
@@ -918,8 +930,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 					appSprintf( TempKey, TEXT("%s[%i]"), It->GetName(), Index );
 					Key = TempKey;
 				}
-				It->ExportText( Index, Value, (BYTE*)this, (BYTE*)this, 0 );
-				GConfig->SetString( Section, Key, Value, Filename );
+				It->ExportTextString( Index, Value, (BYTE*)this, (BYTE*)this, 0 );
+				GConfig->SetString( Section, Key, *Value, Filename );
 			}
 		}
 	}
@@ -1180,6 +1192,8 @@ void UObject::InitClassDefaultObject( UClass* InClass )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
+	if( IsKeptSection(Class->GetPathName()) )
+		return;
 
 	// Apply to existing objects of the class, with notification.
 	if( Immediate )
@@ -1735,9 +1749,9 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			(	ParseToken( Str, PropertyName, ARRAY_COUNT(PropertyName), 1 )
 			&&	(Property=FindField<UProperty>( Class, PropertyName))!=NULL )
 			{
-				TCHAR Temp[256]=TEXT("");
+				FString Temp;
 				if( Class->Defaults.Num() )
-					Property->ExportText( 0, Temp, &Class->Defaults(0), &Class->Defaults(0), PPF_Localized );
+					Property->ExportTextString( 0, Temp, &Class->Defaults(0), &Class->Defaults(0), PPF_Localized );
 				Ar.Log( Temp );
 			}
 			else Ar.Logf( NAME_ExecWarning, TEXT("Unrecognized property %s"), PropertyName );
@@ -1988,7 +2002,7 @@ void UObject::SafeLoadError( DWORD LoadFlags, const TCHAR* Error, const TCHAR* F
 	GET_VARARGS( TempStr, ARRAY_COUNT(TempStr), Fmt );
 
 	guard(UObject::SafeLoadError);
-	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TempStr );
+	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TEXT("%s"), TempStr );
 #ifndef __EMSCRIPTEN__
 	if(   LoadFlags & LOAD_Throw   ) appThrowf( TEXT("%s"), Error   );
 #else
@@ -2066,7 +2080,7 @@ ULinkerLoad* UObject::GetPackageLinker
 
 			// Resolve package name from filename.
 			TCHAR Tmp[256], *T=Tmp;
-			appStrcpy( Tmp, InFilename );
+			appStrncpy( Tmp, InFilename, ARRAY_COUNT(Tmp) );
 			while( 1 )
 			{
 				if( appStrchr(T,PATH_SEPARATOR[0]) )
@@ -2106,7 +2120,22 @@ ULinkerLoad* UObject::GetPackageLinker
 
 		// Create new linker.
 		if( !Result )
+		{
 			Result = new ULinkerLoad( InOuter, NewFilename, LoadFlags );
+			if( !Result->Success )
+			{
+				// The file's header or tables are bad.
+				delete Result;
+				Result = NULL;
+				FString Why = FString::Printf( LocalizeError("BinaryFormat"), NewFilename );
+#ifdef __EMSCRIPTEN__
+				SafeLoadError( LoadFlags, *Why, LocalizeError("FailedLoad"), InOuter->GetName(), *Why );
+				return NULL;
+#else
+				appThrowf( TEXT("%s"), *Why );
+#endif
+			}
+		}
 
 		// Verify compatibility.
 		if( CompatibleGuid && Result->Summary.Guid!=*CompatibleGuid )
@@ -2160,7 +2189,7 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	// See if the name is specified in the .ini file.
 	UBOOL SystemIni = (appStrnicmp( InName, TEXT("ini:"), 4 )==0);
 	UBOOL UserIni   = (appStrnicmp( InName, TEXT("usr:"), 4 )==0);
-	if( (SystemIni||UserIni) && appStrlen(InName)<1024 && appStrchr(InName,'.') )
+	if( (SystemIni||UserIni) && appStrlen(InName)<256 && appStrchr(InName,'.') )
 	{
 		// Get .ini key and section.
 		TCHAR Section[256];
@@ -2185,9 +2214,9 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	// Handle specified packages.
 	while( appStrchr(InName,'.') )
 	{
+		// A package part longer than the buffer is cut: no package has that name.
 		TCHAR PartialName[256];
-		appStrcpy( PartialName, InName );
-		*appStrchr( PartialName, '.' ) = 0;
+		appStrncpy( PartialName, InName, Min<INT>( ARRAY_COUNT(PartialName), appStrchr(InName,'.')-InName+1 ) );
 		if( Create )
 		{
 			InPackage = CreatePackage( InPackage, PartialName );
@@ -2289,7 +2318,7 @@ UClass* UObject::StaticLoadClass( UClass* BaseClass, UObject* InOuter, const TCH
 	catch( const TCHAR* Error )
 	{
 		// Failed.
-		SafeLoadError( LoadFlags, Error, Error );
+		SafeLoadError( LoadFlags, Error, TEXT("%s"), Error );
 		return NULL;
 	}
 	unguard;
@@ -2413,7 +2442,7 @@ void UObject::EndLoad()
 		catch( const TCHAR* Error )
 		{
 			// Any errors here are fatal.
-			appErrorf( Error );
+			appErrorf( TEXT("%s"), Error );
 		}
 	}
 	unguard;
@@ -2652,6 +2681,14 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	check(InOuter);
 	check(Filename);
 	DWORD Time=0; clock(Time);
+
+	// The level of a server is not kept: its script would come back with it in a later game.
+	UPackage* Package = Cast<UPackage>( InOuter );
+	if( !GIsEditor && (GIsRemoteClient || (Package && (Package->PackageFlags & PKG_Unsecure))) )
+	{
+		debugf( NAME_Log, TEXT("A server's level is not saved") );
+		return 0;
+	}
 
 	// Tag parent flags.
 	//!!should be user-controllable in UnrealEd.
@@ -3902,7 +3939,8 @@ void UCommandlet::execMain( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(Parms);
 	P_FINISH;
 
-	*(INT*)Result = Main( *Parms );
+	// The commandlets are tools that write files.
+	*(INT*)Result = appServerScript() ? 1 : Main( *Parms );
 
 	unguardexecSlow;
 }

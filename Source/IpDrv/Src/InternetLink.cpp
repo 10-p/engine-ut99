@@ -225,10 +225,10 @@ void AInternetLink::execValidate( FFrame& Stack, RESULT_DECL )
 	BYTE EncryptedString[ValidateSize];
 	BYTE EncodedString[(ValidateSize * 4) / 3 + 1];
 
-	BYTE* Pos = EncryptedString;
+	// The protocol's challenge is ValidateSize characters: a longer one is cut, a shorter one ends in zeros.
 	const TCHAR* Tmp = *ValidationString;
-	while( *Tmp )
-		*Pos++ = *Tmp++;
+	for( INT i=0; i<ValidateSize; i++ )
+		EncryptedString[i] = *Tmp ? *Tmp++ : 0;
 
 	gs_encrypt( EncryptedString, ValidateSize, SecretKey );
 	gs_encode( EncryptedString, ValidateSize, EncodedString );

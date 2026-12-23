@@ -148,6 +148,14 @@ system and the network transport at run time.
   (`SetRes <w>x<h> not applied: borderless fullscreen stays at <w>x<h>`). With `False` fullscreen is exclusive: the
   display changes to the mode nearest `FullscreenViewportX/Y`, and `SetRes` changes the mode and keeps its size there.
   Leaving fullscreen gives the window back its size. The web and Android builds do not read the key.
+- **Playing on a server.** `appServerScript()` is true while the level comes from a remote server, and on a client from
+  the first package opened that a server sent (a `.uxx` or `.tmp` file, by any path) until the game exits. Script then
+  writes no stat log, starts no program (`RELAUNCH` and the commandlets included), opens outside addresses only as http
+  and https, records demos only by a plain file name, saves settings only to a plain ini name, and leaves
+  `[Engine.StatLog]` and `[Core.System]` as they are. A server's level is never saved. Servers are not limited, nor is a
+  client that has only met installed packages once it has left.
+- **New connections.** A server on UDP takes 60 new connections per address and minute, then ignores that address until
+  the minute is over: `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (0 or no key is 60, a negative value no limit).
 - **Settings from outside.** `-ini:<File>:[<Section>]:<Key>=<Value>` (`User`/`System` name the user and system inis)
   sets any config key right after the config cache loads, and the value is written into the ini.
 - **Frame cap.** `[Engine.Engine] FrameRateCap` (120; 0 or less is uncapped) when the engine sets no max tick rate;

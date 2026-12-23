@@ -23,7 +23,7 @@ public:
 #ifdef _DEBUG
 		// Just display info and break the debugger.
   		debugf( NAME_Critical, TEXT("appError called while debugging:") );
-		debugf( NAME_Critical, Msg );
+		debugf( NAME_Critical, TEXT("%s"), Msg );
 		UObject::StaticShutdownAfterError();
   		debugf( NAME_Critical, TEXT("Breaking debugger") );
 		DebugBreak();

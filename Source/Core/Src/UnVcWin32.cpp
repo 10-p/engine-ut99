@@ -173,6 +173,11 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
+		if( appServerScript() )
+		{
+			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server, or after one has sent a package.") );
+			return 1;
+		}
 		debugf( TEXT("Relaunch: %s"), Cmd );
 		GConfig->Flush( 0 );
 #if UNICODE
