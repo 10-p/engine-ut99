@@ -1553,6 +1553,53 @@ CORE_API UBOOL appIsGamePath( const TCHAR* Path )
 	unguard;
 }
 
+//
+// The command line for a new start of the game. Of the options that name files, a log and an ini in the System folder
+// are kept. The options are looked for anywhere in a part, as Parse does.
+//
+CORE_API FString appRelaunchParms( const TCHAR* Parms )
+{
+	guard(appRelaunchParms);
+	FString Result;
+	while( *Parms )
+	{
+		// The next part. Quotes keep spaces together.
+		FString Part, Text;
+		UBOOL   Quoted = 0;
+		while( *Parms==' ' )
+			Parms++;
+		for( ; *Parms && (Quoted || *Parms!=' '); Parms++ )
+		{
+			TCHAR Char[2] = { (TCHARU)*Parms<' ' ? (TCHAR)' ' : *Parms, 0 };
+			Part += Char;
+			if( *Parms=='"' )
+				Quoted = !Quoted;
+			else
+				Text += Char;
+		}
+
+		static const TCHAR* Options[] = { TEXT("LOG="),  TEXT("INI="),  TEXT("USERINI="), TEXT("ABSLOG="), TEXT("READINI="), TEXT("EXEC="), TEXT("CDPATH="), TEXT("INPUTTEST=") };
+		static const TCHAR* Exts   [] = { TEXT(".log"), TEXT(".ini"), TEXT(".ini"),     NULL,            NULL,             NULL,          NULL,            NULL               };
+		UBOOL Allowed = Part.Len()!=0;
+		for( INT i=0; i<ARRAY_COUNT(Options) && Allowed; i++ )
+		{
+			for( const TCHAR* Found=appStrfind(*Text,Options[i]); Found && Allowed; Found=appStrfind(Found+1,Options[i]) )
+			{
+				FString Value = Found + appStrlen(Options[i]);
+				Allowed = Exts[i] && Value.Right(4)==Exts[i];
+				for( const TCHAR* c=*Value; *c && Allowed; c++ )
+					Allowed = appIsAlnum(*c) || *c=='_' || *c=='-' || *c=='.';
+			}
+		}
+		if( Allowed )
+			Result += (Result.Len() ? FString(TEXT(" ")) : FString()) + Part;
+		else if( Part.Len() )
+			debugf( NAME_Warning, TEXT("Relaunch: %s is not allowed"), *Part );
+	}
+	return Result;
+	unguard;
+}
+
 /*-----------------------------------------------------------------------------
 	High level file functions.
 -----------------------------------------------------------------------------*/

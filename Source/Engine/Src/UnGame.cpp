@@ -323,6 +323,13 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return 1;
 	if( UfrontFpsLogExec( Cmd, Ar ) )
 		return 1;
+	if( ParseCommand( &Str, TEXT("RELAUNCH") ) && (GPendingLevel || (GLevel && GLevel->NetDriver && GLevel->NetDriver->ServerConnection)) )
+	{
+		// Not in the middle of a network game.
+		Ar.Log( TEXT("The game cannot be started again while it is connected to a server") );
+		return 1;
+	}
+	Str = Cmd;
 	if( ParseCommand( &Str, TEXT("OPEN") ) )
 	{
 		FString Error;

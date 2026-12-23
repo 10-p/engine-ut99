@@ -247,6 +247,8 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
 #ifndef PLATFORM_DREAMCAST
+		const FString Parms = appRelaunchParms( Cmd );
+		Cmd = *Parms;
 		debugf( TEXT("Relaunch: %s"), Cmd );
 		GConfig->Flush( 0 );
 #if UE_RELAUNCH_SPAWNS

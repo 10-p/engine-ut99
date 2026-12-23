@@ -87,6 +87,7 @@ CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key );
 CORE_API const TCHAR* appFileNameOnly( const TCHAR* Path );
 CORE_API FString appConfigFileName( const TCHAR* Name );
 CORE_API UBOOL appIsGamePath( const TCHAR* Path );
+CORE_API FString appRelaunchParms( const TCHAR* Parms );
 
 /*-----------------------------------------------------------------------------
 	Clipboard.
