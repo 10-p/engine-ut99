@@ -26,8 +26,10 @@ void UWebRequest::execDecodeBase64( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(Encoded);
 	P_FINISH;
 
-	TCHAR *Decoded = (TCHAR *)appAlloca((Encoded.Len() / 4 * 3 + 1) * sizeof(TCHAR));
-	check(Decoded);
+	// The text is what a visitor sent: of any length, and not always a multiple of four.
+	TArray<TCHAR> Buffer;
+	Buffer.AddZeroed( Encoded.Len() + 4 );
+	TCHAR *Decoded = &Buffer(0);
 
 	FString Base64Map(TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"));
 	INT ch, i=0, j=0;
@@ -136,7 +138,7 @@ void UWebRequest::execGetVariableNumber( FFrame& Stack, RESULT_DECL )
 
 	TArray<FString> List;
 	VariableMap.MultiFind( VariableName.Caps(), List );
-	if(Number >= List.Num())
+	if(Number < 0 || Number >= List.Num())
 		*(FString*)Result = DefaultValue;
 	else
 		*(FString*)Result = List(Number);

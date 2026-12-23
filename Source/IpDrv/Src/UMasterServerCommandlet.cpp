@@ -168,7 +168,7 @@ class UMasterServerCommandlet : public UCommandlet
 			SocketStatus = select(0, &SocketSet, 0, 0, &SelectTime );
 			if (SocketStatus == 1)
 			{
-				INT BytesReceived = recvfrom( ListenSocket.Socket, Buffer, sizeof(Buffer), 0, (LPSOCKADDR)&FromAddr, &FromSize );
+				INT BytesReceived = recvfrom( ListenSocket.Socket, Buffer, sizeof(Buffer)-1, 0, (LPSOCKADDR)&FromAddr, &FromSize );
 				if( BytesReceived != SOCKET_ERROR ) {
 					// Received data.
 					OpStats.BytesReceived += BytesReceived;
@@ -438,7 +438,7 @@ class UMasterServerCommandlet : public UCommandlet
 				INT SocketStatus = select( 0, &SocketSet, 0, 0, &SelectTime );
 				if (SocketStatus == 1)
 				{
-					INT BytesReceived = recv( Connections[i], Buf, sizeof(Buf), 0 );
+					INT BytesReceived = recv( Connections[i], Buf, sizeof(Buf)-1, 0 );
 					if ( BytesReceived == 0 )
 					{
 						// Disconnect condition met.
