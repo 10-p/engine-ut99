@@ -518,6 +518,8 @@ void UStruct::Link( FArchive& Ar, UBOOL Props )
 	UProperty** ConstructorLinkPtr = &ConstructorLink;
 	for( TFieldIterator<UProperty> ItC(this); ItC; ++ItC )
 	{
+		if( (ItC->PropertyFlags & CPF_Net) && ItC->GetOuter()==this && Ar.IsLoading() && !IsStatement(ItC->RepOffset) )
+			appErrorf( TEXT("%s is damaged: its condition is not in the code"), ItC->GetFullName() );
 		if( (ItC->PropertyFlags & CPF_Net) && !GIsEditor )
 		{
 			ItC->RepOwner = *ItC;
@@ -776,8 +778,9 @@ void UStruct::Serialize( FArchive& Ar )
 		FLoadedCode Code( ScriptSize );
 		while( iCode < ScriptSize )
 		{
-			Code.Starts(iCode) = 1;
+			const INT iStart = iCode;
 			const EExprToken Statement = SerializeExpr( iCode, Ar );
+			Code.Starts(iStart) = Statement!=EX_LabelTable;	// which is data
 			if( Statement!=EX_Nothing && Statement!=EX_LabelTable )
 				LastStatement = Statement;
 		}
@@ -797,6 +800,20 @@ void UStruct::Serialize( FArchive& Ar )
 		Link( Ar, 1 );
 	GLastStatement = LastStatement;
 
+	unguardobj;
+}
+
+//
+// Whether a statement of the code starts here.
+//
+UBOOL UStruct::IsStatement( INT Offset )
+{
+	guard(UStruct::IsStatement);
+	FArchive Ar;
+	INT iCode=0;
+	while( iCode<Offset && iCode<Script.Num() )
+		SerializeExpr( iCode, Ar );
+	return iCode==Offset && iCode<Script.Num() && Script(iCode)!=EX_LabelTable;
 	unguardobj;
 }
 
@@ -1058,6 +1075,15 @@ void UClass::PostLoad()
 	guard(UClass::PostLoad);
 	check(ClassWithin);
 	Super::PostLoad();
+
+	// The conditions for the calls that go over the network are statements of this class's code. A function that replaces
+	// another one goes by that one's.
+	for( UField* Field=Children; Field && Field->GetOuter()==this; Field=Field->Next )
+	{
+		UFunction* Function = Cast<UFunction>( Field );
+		if( Function && (Function->FunctionFlags & FUNC_Net) && !Function->GetSuperFunction() && !IsStatement(Function->RepOffset) )
+			appErrorf( TEXT("%s is damaged: its condition is not in the code"), Function->GetFullName() );
+	}
 
 	// Postload super.
 	if( GetSuperClass() )

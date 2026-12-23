@@ -175,6 +175,7 @@ class CORE_API UStruct : public UField
 	virtual void SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* DefaultsClass );
 	virtual void CleanupDestroyed( BYTE* Data );
 	virtual EExprToken SerializeExpr( INT& iCode, FArchive& Ar );
+	UBOOL IsStatement( INT Offset );
 	INT GetPropertiesSize()
 	{
 		return PropertiesSize;

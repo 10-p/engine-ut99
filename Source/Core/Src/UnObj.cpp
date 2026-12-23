@@ -525,7 +525,7 @@ void UObject::Serialize( FArchive& Ar )
 				INT Offset = StateFrame->Code ? StateFrame->Code - &StateFrame->Node->Script(0) : INDEX_NONE;
 				Ar << AR_INDEX(Offset);
 				if( Offset!=INDEX_NONE )
-					if( Offset<0 || Offset>=StateFrame->Node->Script.Num() )
+					if( Ar.IsLoading() ? !StateFrame->Node->IsA(UState::StaticClass()) || !StateFrame->Node->IsStatement(Offset) : Offset<0 || Offset>=StateFrame->Node->Script.Num() )
 						appErrorf( TEXT("%s: Offset mismatch: %i %i"), GetFullName(), Offset, StateFrame->Node->Script.Num() );
 				StateFrame->Code = Offset!=INDEX_NONE ? &StateFrame->Node->Script(Offset) : NULL;
 			}
