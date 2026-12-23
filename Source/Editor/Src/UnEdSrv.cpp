@@ -510,7 +510,7 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 	if( appStrlen(Stream)<200 )
 	{
 		appStrcat( ErrorTemp, Stream );
-		debugf( NAME_Cmd, Stream );
+		debugf( NAME_Cmd, TEXT("%s"), Stream );
 	}
 
 	UModel* Brush = Level ? Level->Brush()->Brush : NULL;
