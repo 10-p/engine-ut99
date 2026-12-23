@@ -209,6 +209,7 @@ UNSDLViewport::UNSDLViewport( ULevel* InLevel, UNSDLClient* InClient )
 	Destroyed = false;
 	QuitRequested = false;
 	HoldCount = 0;
+	Drawing = 0;
 	SoftwareFallback = 0;
 
 	appMemzero( PadKeySent, sizeof(PadKeySent) );
@@ -768,6 +769,7 @@ UBOOL UNSDLViewport::Lock( FPlane FlashScale, FPlane FlashFog, FPlane ScreenClea
 	// Success.
 	unclock(Client->DrawCycles);
 
+	Drawing = 1;
 	return UViewport::Lock( FlashScale, FlashFog, ScreenClear, RenderLockFlags, HitData, HitSize );
 
 	unguard;
@@ -871,6 +873,7 @@ void UNSDLViewport::Unlock( UBOOL Blit )
 
 	// Unlock base.
 	UViewport::Unlock( Blit );
+	Drawing = 0;
 
 	// Blit, if desired.
 	if( Blit && hWnd && HoldCount == 0 )
@@ -1808,6 +1811,13 @@ UBOOL UNSDLViewport::TickInput()
 		PadKey( GHeldTap[k], IST_Release );
 	GHeldTapNum = 0;
 
+	while( Waiting.Num() )
+	{
+		const FString Cmd = Waiting(0);
+		Waiting.Remove( 0 );
+		Exec( *Cmd, *GLog );
+	}
+
 	if( InputTest )
 		InputTest->Tick( this );
 
@@ -2108,10 +2118,41 @@ UBOOL UNSDLViewport::TickInput()
 	Command line.
 -----------------------------------------------------------------------------*/
 
+//
+// The commands that replace the picture or its renderer cannot do so while a frame is drawn into it.
+//
+UBOOL UNSDLViewport::WaitsForFrame( const TCHAR* Cmd )
+{
+	guard(UNSDLViewport::WaitsForFrame);
+	static const TCHAR* Later[] = { TEXT("SetRes"), TEXT("ToggleFullscreen"), TEXT("EndFullscreen"), TEXT("Preferences") };
+	for( INT i=0; Drawing && i<ARRAY_COUNT(Later); i++ )
+	{
+		const TCHAR* Str = Cmd;
+		if( ParseCommand( &Str, Later[i] ) )
+		{
+			if( Waiting.Num()<16 )
+				new(Waiting)FString( Cmd );
+			return 1;
+		}
+	}
+	return 0;
+	unguard;
+}
+
+//
+// The size that SetRes is given; 0 where there is none.
+//
+static void ParseSize( const TCHAR* Cmd, INT& X, INT& Y )
+{
+	const TCHAR* Cross = appStrchr(Cmd,TEXT('x')) ? appStrchr(Cmd,TEXT('x')) : appStrchr(Cmd,TEXT('X'));
+	X = appAtoi( Cmd );
+	Y = Cross ? appAtoi( Cross+1 ) : 0;
+}
+
 UBOOL UNSDLViewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 {
 	guard(UNSDLViewport::Exec);
-	if( UViewport::Exec( Cmd, Ar ) )
+	if( WaitsForFrame( Cmd ) || UViewport::Exec( Cmd, Ar ) )
 	{
 		return 1;
 	}
@@ -2143,12 +2184,28 @@ UBOOL UNSDLViewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand(&Cmd, TEXT("GetCurrentRes")) )
 	{
-		Ar.Logf( TEXT("%ix%i"), SizeX, SizeY );
+		// A size that waits for the next tick counts already: menus ask right after setting it.
+		INT X=SizeX, Y=SizeY, NewX, NewY;
+		for( INT i=0; i<Waiting.Num(); i++ )
+		{
+			const TCHAR* Str = *Waiting(i);
+			if( ParseCommand( &Str, TEXT("SetRes") ) )
+			{
+				ParseSize( Str, NewX, NewY );
+				if( NewX && NewY )
+				{
+					X = NewX;
+					Y = NewY;
+				}
+			}
+		}
+		Ar.Logf( TEXT("%ix%i"), X, Y );
 		return 1;
 	}
 	else if( ParseCommand(&Cmd, TEXT("SetRes")) )
 	{
-		INT X=appAtoi(Cmd), Y=appAtoi(appStrchr(Cmd,TEXT('x')) ? appStrchr(Cmd,TEXT('x'))+1 : appStrchr(Cmd,TEXT('X')) ? appStrchr(Cmd,TEXT('X'))+1 : TEXT(""));
+		INT X, Y;
+		ParseSize( Cmd, X, Y );
 		if( X && Y )
 		{
 #if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
