@@ -1407,20 +1407,18 @@ CORE_API const TCHAR* Localize( const TCHAR* Section, const TCHAR* Key, const TC
 		appStrcpy( Result, Key );
 		return Result;
 	}
-	TCHAR Filename[256];
 	const TCHAR* Stem = Package;
 	UBOOL LookedOutside = 0;
 	LangExt = LangExt ? LangExt : UObject::GetLanguage();
 TryAgain:
-	appSprintf( Filename, TEXT("%s.%s"), Stem, LangExt );
-	if( !GConfig->GetString( Section, Key, Result, 1024, Filename ) )
+	if( !GConfig->GetString( Section, Key, Result, 1024, *(FString(Stem) + TEXT(".") + LangExt) ) )
 	{
 		// A package without its .int here may have it in a Paths folder.
 		if( !LookedOutside )
 		{
 			LookedOutside = 1;
 			const TCHAR* Found = appLocalizationStem( Package );
-			if( Found && appStrlen(Found) + appStrlen(LangExt) + 2 < ARRAY_COUNT(Filename) )
+			if( Found )
 			{
 				Stem = Found;
 				goto TryAgain;
