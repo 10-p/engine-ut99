@@ -48,7 +48,7 @@ void FFrame::SkipParms()
 }
 
 //
-// The size of the parameters from here on, with their end.
+// The size of the parameters from here on, with their end. Behind code without one there is one.
 //
 INT FFrame::GetParmsSize()
 {
@@ -58,7 +58,7 @@ INT FFrame::GetParmsSize()
 	INT       iCode  = iStart;
 	while( iCode<Node->Script.Num() && Node->Script(iCode)!=EX_EndFunctionParms )
 		Node->SerializeExpr( iCode, Ar );
-	return iCode + (iCode<Node->Script.Num()) - iStart;
+	return iCode+1 - iStart;
 	unguardSlow;
 }
 
@@ -1237,7 +1237,8 @@ void UObject::execAndAnd_BoolBool( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		*(DWORD*)Result = 0;
-		Stack.Code += W;
+		Stack.Code += W-1;
+		P_FINISH;
 	}
 	unguardexecSlow;
 }
@@ -1271,7 +1272,8 @@ void UObject::execOrOr_BoolBool( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		*(DWORD*)Result = 1;
-		Stack.Code += W;
+		Stack.Code += W-1;
+		P_FINISH;
 	}
 	unguardexecSlow;
 }
@@ -3778,8 +3780,9 @@ void UObject::execIterator( FFrame& Stack, RESULT_DECL )
 	Stack.Step( Stack.Object, Result );
 
 	// None did, as over the actors of nobody: it ends at once.
-	if( GForeachEnd==End && Stack.Code==End )
+	if( GForeachEnd==End )
 	{
+		Stack.Code     = End;
 		INT wEndOffset = Stack.ReadWord();
 		Stack.Code     = &Stack.Node->Script(wEndOffset + 1);
 	}

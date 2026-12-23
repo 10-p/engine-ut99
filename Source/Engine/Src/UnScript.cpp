@@ -1568,7 +1568,8 @@ void AActor::ProcessState( FLOAT DeltaSeconds )
 		INT NumStates=0;
 		while( !bDeleteMe && GetStateFrame()->Code && !GetStateFrame()->LatentAction )
 		{
-			BYTE Buffer[MAX_CONST_SIZE];
+			BYTE Buffer[MAX_SCRIPT_BUFFER];
+			appMemzero( Buffer, sizeof(FString) );
 			GetStateFrame()->Step( this, Buffer );
 			if( FStateFrame::IsPending )
 			{

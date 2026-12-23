@@ -730,11 +730,13 @@ struct FLoadedCode
 	};
 	TArray<BYTE>    Starts;	// Per place, whether a statement starts there.
 	TArray<FTarget> Targets;// What the code jumps to, and what has to be there, EX_Max for anything.
+	INT          Level;		// How many expressions are inside of each other here.
+	UBOOL        IsParm;	// Whether the next one is a parameter.
 	INT          Faults;	// Wrong lengths of what can be skipped, and bools that are none.
 	FLoadedCode* Outer;		// An object that code names can load other code in between.
 	static FLoadedCode* Current;
 	FLoadedCode( INT Size )
-	:	Starts(0), Faults(0), Outer(Current)
+	:	Starts(0), Level(0), IsParm(0), Faults(0), Outer(Current)
 	{
 		Starts.AddZeroed( Size );
 		Current = this;
@@ -1357,6 +1359,20 @@ static inline void XferAligned( FArchive& Ar, T* Ptr )
 #endif
 
 //
+// Serialize the parameters of a function and their end.
+//
+void UStruct::SerializeParms( INT& iCode, FArchive& Ar )
+{
+	EExprToken Token;
+	do
+	{
+		if( FLoadedCode::Current && Ar.IsLoading() )
+			FLoadedCode::Current->IsParm = 1;
+		Token = SerializeExpr( iCode, Ar );
+	} while( Token!=EX_EndFunctionParms );
+}
+
+//
 // Serialize an expression to an archive.
 // Returns expression token.
 //
@@ -1368,11 +1384,16 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 	// An expression inside of an expression takes a piece of the stack; no compiler makes that many.
 	enum {MAX_DEPTH=1024};
 	static INT Depth=0;
+	FLoadedCode* Loaded = Ar.IsLoading() ? FLoadedCode::Current : NULL;
 	struct FDeeper
 	{
-		FDeeper()  {Depth++;}
-		~FDeeper() {Depth--;}
-	} Deeper;
+		FLoadedCode* Code;
+		FDeeper( FLoadedCode* InCode ) : Code(InCode) {Depth++; if( Code ) Code->Level++;}
+		~FDeeper()                                    {Depth--; if( Code ) Code->Level--;}
+	} Deeper( Loaded );
+	const UBOOL IsParm = Loaded && Loaded->IsParm;
+	if( Loaded )
+		Loaded->IsParm = 0;
 	if( Depth>MAX_DEPTH )
 		appErrorf( TEXT("%s is damaged: its code has expressions inside of expressions without end"), GetFullName() );
 
@@ -1419,6 +1440,38 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 	// Get expr token.
 	XFER(BYTE);
 	Expr = (EExprToken)Script(iCode-1);
+	if( Loaded )
+	{
+		switch( Expr )
+		{
+			// Only in a list of parameters.
+			case EX_EndFunctionParms:
+			case EX_Skip:
+				Loaded->Faults += !IsParm;
+				break;
+
+			// Statements, which are not inside of anything.
+			case EX_Return:
+			case EX_Switch:
+			case EX_Jump:
+			case EX_JumpIfNot:
+			case EX_Stop:
+			case EX_Assert:
+			case EX_Case:
+			case EX_LabelTable:
+			case EX_GotoLabel:
+			case EX_Let:
+			case EX_LetBool:
+			case EX_Iterator:
+			case EX_IteratorPop:
+			case EX_IteratorNext:
+				Loaded->Faults += Loaded->Level>1;
+				break;
+
+			default:
+				break;
+		}
+	}
 	if( Expr >= EX_MinConversion && Expr < EX_MaxConversion )
 	{
 		// A type conversion.
@@ -1427,13 +1480,16 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 	else if( Expr >= EX_FirstNative )
 	{
 		// Native final function with id 1-127.
-		while( SerializeExpr( iCode, Ar ) != EX_EndFunctionParms );
+		SerializeParms( iCode, Ar );
 	}
 	else if( Expr >= EX_ExtendedNative )
 	{
-		// Native final function with id 256-16383.
+		// Native final function with id 256-16383. The numbers below are instructions.
 		XFER(BYTE);
-		while( SerializeExpr( iCode, Ar ) != EX_EndFunctionParms );
+		const INT iNative = (Expr-EX_ExtendedNative)*256 + Script(iCode-1);
+		if( Loaded && (iNative<256 || IsPollFunction(iNative)) )
+			Loaded->Faults++;
+		SerializeParms( iCode, Ar );
 	}
 	else switch( Expr )
 	{
@@ -1503,14 +1559,14 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		case EX_FinalFunction:
 		{
 			XFER_OBJ(UFunction); // Stack node.
-			while( SerializeExpr( iCode, Ar ) != EX_EndFunctionParms ); // Parms.
+			SerializeParms( iCode, Ar ); // Parms.
 			break;
 		}
 		case EX_VirtualFunction:
 		case EX_GlobalFunction:
 		{
 			XFER(FName); // Virtual function name.
-			while( SerializeExpr( iCode, Ar ) != EX_EndFunctionParms ); // Parms.
+			SerializeParms( iCode, Ar ); // Parms.
 			break;
 		}
 		case EX_NativeParm:
@@ -1564,7 +1620,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_UnicodeStringConst:
 		{
-			do XFER(_WORD) while( Script(iCode-1) );
+			do XFER(_WORD) while( Script(iCode-1) || Script(iCode-2) );
 			break;
 		}
 		case EX_ObjectConst:
@@ -1807,9 +1863,11 @@ void UFunction::Bind()
 	else if( iNative != 0 )
 	{
 		// Find hardcoded native.
+		// The low numbers are instructions, and no functions.
 		check(iNative<EX_Max);
 		check(GNatives[iNative]!=0);
-		Func = GNatives[iNative];
+		const UBOOL IsFunction = iNative>=EX_FirstNative || (iNative>=EX_MinConversion && iNative<EX_MaxConversion);
+		Func = IsFunction && !IsPollFunction(iNative) ? GNatives[iNative] : (Native)&UObject::execUndefined;
 	}
 	else
 	{

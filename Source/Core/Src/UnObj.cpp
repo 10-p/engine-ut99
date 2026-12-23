@@ -520,6 +520,8 @@ void UObject::Serialize( FArchive& Ar )
 			Ar << StateFrame->Node << StateFrame->StateNode;
 			Ar << StateFrame->ProbeMask;
 			Ar << StateFrame->LatentAction;
+			if( Ar.IsLoading() && !IsPollFunction(StateFrame->LatentAction) )
+				StateFrame->LatentAction = 0;	// It is called by its number.
 			if( StateFrame->Node )
 			{
 				Ar.Preload( StateFrame->Node );
