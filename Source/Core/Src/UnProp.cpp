@@ -675,6 +675,15 @@ void UObjectProperty::SerializeItem( FArchive& Ar, void* Value ) const
 {
 	guardSlow(UObjectProperty::SerializeItem);
 	Ar << *(UObject**)Value;
+
+	// C++ uses the variables of its own classes as what they are declared. Those of other classes only script sees,
+	// and there are maps that keep a class in a variable for an object.
+	if( *(UObject**)Value && PropertyClass && Ar.IsLoading() )
+	{
+		UClass* Owner = ((UObjectProperty*)this)->GetOwnerClass();
+		if( !Owner || (Owner->GetFlags() & RF_Native) )
+			CheckReference( *(UObject**)Value, PropertyClass );
+	}
 	unguardobjSlow;
 }
 UBOOL UObjectProperty::NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const

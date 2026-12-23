@@ -493,7 +493,7 @@ void FLightManager::ShadowMapGen( FTextureInfo& Tex, BYTE* SrcBits, BYTE* Dest1 
 	// Generate smooth shadow map by convolving the shadow bitmask with a smoothing filter.
 	INT Size4 = (ShadowMaskU*8)/4;
 	appMemzero( Dest1, ShadowMaskSpace*8 );
-	DWORD* Dests[3] = { (DWORD*)Dest1, (DWORD*)Dest1, (DWORD*)Dest1 + Size4 };
+	DWORD* Dests[3] = { (DWORD*)Dest1, (DWORD*)Dest1, (DWORD*)Dest1 + (Tex.VClamp>1 ? Size4 : 0) };
 	for( INT V=0; V<Tex.VClamp; V++ )
 	{
 		// Get initial bits, with low bit shifted in.
@@ -1020,7 +1020,7 @@ inline FLOAT FLightManager::Volumetric( FLightInfo* Info, FVector &Vertex )
 		F =  Info->VolBrightness *( (c2*(I - c2*c2 ) ) - ( c1*(I - c1*c1 ) ) );
 	}
 
-	if (F < 0.f) return 0.f; //#debug superfluous check, with the new lighting code ?!!
+	if( !(F > 0.f) ) return 0.f; // Nor is there fog where the numbers make no sense.
 	return MinPositiveFloat( F, 1.f );       	
 }
 
@@ -1992,6 +1992,7 @@ UBOOL FLightManager::AddLight( AActor* Actor, AActor* Light )
 	guardSlow(FLightManager::AddLight);
 
 	// Reject.
+	const FLocalEffectEntry& Effect = Effects[Light->LightEffect<LE_MAX ? Light->LightEffect : LE_None];
 	if
 	(	LastLight>=FinalLight
 	||	Light->LightType==LT_None
@@ -2021,8 +2022,8 @@ UBOOL FLightManager::AddLight( AActor* Actor, AActor* Light )
 	else if
 	((	Light->bStatic 
 	&&	Light->LightType==LT_Steady
-	&&	!Effects[Light->LightEffect].IsSpatialDynamic
-	&&	!Effects[Light->LightEffect].IsMergeDynamic) || Frame->Viewport->GetOuterUClient()->NoDynamicLights)
+	&&	!Effect.IsSpatialDynamic
+	&&	!Effect.IsMergeDynamic) || Frame->Viewport->GetOuterUClient()->NoDynamicLights)
 	{
 		LastLight->Opt = ALO_StaticLight;
 		StaticLights++;

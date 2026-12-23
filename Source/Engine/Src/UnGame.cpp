@@ -882,6 +882,9 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	}
 #endif
 
+	if( !GLevel->IsPlayable() )
+		appErrorf( TEXT("The map %s is damaged"), *URL.Map );
+
 	// If pending network level.
 	if( Pending )
 	{
@@ -892,7 +895,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		// Setup network package info.
 		PackageMap->Compute();
 		for( INT i=0; i<PackageMap->List.Num(); i++ )
-			if( PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )
+			if( Pending->NetDriver && PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )	// a demo has none
 				Pending->NetDriver->ServerConnection->Logf( TEXT("HAVE GUID=%s GEN=%i"), PackageMap->List(i).Guid.String(), PackageMap->List(i).LocalGeneration );
 	}
 

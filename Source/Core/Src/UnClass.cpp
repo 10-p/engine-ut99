@@ -236,6 +236,23 @@ void UField::PostLoad()
 	Bind();
 	unguard;
 }
+//
+// Clears a parent that a loaded field cannot have: one of another kind, or one that has the field among its own parents.
+//
+void UField::CheckSuper( UField*& Super )
+{
+	guard(UField::CheckSuper);
+	CheckReference( *(UObject**)&Super
+	,	IsA(UClass   ::StaticClass()) ? UClass   ::StaticClass()
+	:	IsA(UState   ::StaticClass()) ? UState   ::StaticClass()
+	:	IsA(UFunction::StaticClass()) ? UFunction::StaticClass()
+	:	IsA(UStruct  ::StaticClass()) ? UStruct  ::StaticClass()
+	:	                                UField   ::StaticClass() );
+	for( UField* It=Super; It; It=It->SuperField )
+		if( It==this )
+			appErrorf( TEXT("%s is damaged: it descends from itself"), GetFullName() );
+	unguard;
+}
 void UField::Serialize( FArchive& Ar )
 {
 	guard(UField::Serialize);
@@ -243,7 +260,11 @@ void UField::Serialize( FArchive& Ar )
 
 	Ar << SuperField << Next;
 	if( Ar.IsLoading() )
+	{
 		HashNext = NULL;
+		if( SuperField )
+			CheckSuper( SuperField );
+	}
 
 	unguardobj;
 }
@@ -1186,6 +1207,17 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 {
 	EExprToken Expr=(EExprToken)0;
 	guard(SerializeExpr);
+
+	// An expression inside of an expression takes a piece of the stack; no compiler makes that many.
+	enum {MAX_DEPTH=1024};
+	static INT Depth=0;
+	struct FDeeper
+	{
+		FDeeper()  {Depth++;}
+		~FDeeper() {Depth--;}
+	} Deeper;
+	if( Depth>MAX_DEPTH )
+		appErrorf( TEXT("%s is damaged: its code has expressions inside of expressions without end"), GetFullName() );
 
 	// The size of the code comes from the file. What follows it cannot be read if an instruction does not fit in, so this has to end here.
 	#define XFER_ROOM(n) {if( iCode<0 || (INT)(n)>Script.Num()-iCode ) appErrorf( TEXT("%s is damaged: its code ends in the middle of an instruction"), GetFullName() );}

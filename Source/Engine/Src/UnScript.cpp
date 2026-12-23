@@ -2143,6 +2143,12 @@ void ADecal::execDetachDecal( FFrame& Stack, RESULT_DECL )
 #ifndef NODECALS
 	while( SurfList.Num() > 0 )
 	{
+		if( !Level->XLevel->Model->Surfs.IsValidIndex( SurfList(SurfList.Num()-1) ) )
+		{
+			SurfList.Remove(SurfList.Num()-1);
+			continue;
+		}
+
 		// detach decal from old surface
 		FBspSurf& Surf = Level->XLevel->Model->Surfs(SurfList(SurfList.Num()-1));
 		UBOOL RemovedDecal = 0;
