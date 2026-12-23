@@ -366,9 +366,9 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		{
 			if( URL.Map.Right(4)!=TEXT(".dem") )
 				URL.Map += TEXT(".dem");
-			if( GIsRemoteClient && (URL.Map.InStr(TEXT("/"))>=0 || URL.Map.InStr(TEXT("\\"))>=0 || URL.Map.InStr(TEXT(":"))>=0) )
+			if( appServerScript() && (URL.Map.InStr(TEXT("/"))>=0 || URL.Map.InStr(TEXT("\\"))>=0 || URL.Map.InStr(TEXT(":"))>=0) )
 			{
-				Ar.Logf( TEXT("A demo recorded on a server takes a file name without a folder.") );
+				Ar.Logf( TEXT("A demo recorded on a server, or after one has sent a package, takes a file name without a folder.") );
 				return 1;
 			}
 			debugf( TEXT("Attempting to record demo %s"), *URL.Map );

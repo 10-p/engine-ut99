@@ -16,16 +16,16 @@
 IMPLEMENT_CLASS(AMutator);
 #endif
 
-// Script running as a client of a remote server may neither write files nor start programs. Refusals are logged once.
+// Script of a remote server may neither write files nor start programs. Refusals are logged once.
 static UBOOL RefusedOnClient()
 {
 	static UBOOL Logged=0;
-	if( GIsRemoteClient && !Logged )
+	if( appServerScript() && !Logged )
 	{
-		debugf( TEXT("Stat log files and programs are not available while playing on a server") );
+		debugf( TEXT("Stat log files and programs are not available while playing on a server, or after one has sent a package") );
 		Logged = 1;
 	}
-	return GIsRemoteClient;
+	return appServerScript();
 }
 
 void AStatLog::execExecuteLocalLogBatcher( FFrame& Stack, RESULT_DECL )

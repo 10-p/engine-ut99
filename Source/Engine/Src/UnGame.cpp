@@ -394,7 +394,8 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	else if( ParseCommand( &Str, TEXT("GSPYLITE") ) )
 	{
 		FString Error;
-		appLaunchURL( TEXT("GSpyLite.exe"), TEXT(""), &Error );
+		if( !appServerScript() )
+			appLaunchURL( TEXT("GSpyLite.exe"), TEXT(""), &Error );
 		return 1;
 	}
 	else if( ParseCommand(&Str,TEXT("SAVEGAME")) )
@@ -662,7 +663,10 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// External URL.
 		guard(ExternalURL);
-		appLaunchURL( *URL.String(), TEXT(""), &Error );
+		if( !appServerScript() || URL.Protocol==TEXT("http") || URL.Protocol==TEXT("https") )
+			appLaunchURL( *URL.String(), TEXT(""), &Error );
+		else
+			Error = FString::Printf( LocalizeError("InvalidUrl"), *URL.String() );
 		unguard;
 		return 0;
 	}

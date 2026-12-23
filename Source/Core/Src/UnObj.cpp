@@ -862,6 +862,12 @@ void UObject::LoadLocalized( UBOOL Propagate, UClass* Class )
 //warning: Must be safe on class-default metaobjects.
 //!!may benefit from hierarchical propagation, deleting keys that match superclass...not sure what's best yet.
 //
+// The settings that name programs to start and folders to write and clean keep their values while script of a server
+// may be running.
+static UBOOL IsKeptSection( const TCHAR* Section )
+{
+	return appServerScript() && (!appStricmp(Section,TEXT("Core.System")) || !appStricmp(Section,TEXT("Engine.StatLog")));
+}
 void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 {
 	guard(UObject::SaveConfig);
@@ -873,7 +879,7 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 	?	GetOuter()->GetName()
 	:	*GetClass()->ClassConfigName;
 	// A server's package names no path and no file type for a client's settings.
-	if( GIsRemoteClient && !InFilename && (appStrchr(Filename,'/') || appStrchr(Filename,'\\') || appStrchr(Filename,':') || appStrchr(Filename,'.')) )
+	if( appServerScript() && !InFilename && (appStrchr(Filename,'/') || appStrchr(Filename,'\\') || appStrchr(Filename,':') || appStrchr(Filename,'.')) )
 		return;
 	for( TFieldIterator<UProperty> It(GetClass()); It; ++It )
 	{
@@ -885,6 +891,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
+			if( IsKeptSection(Section) )
+				continue;
 			if( Array )
 			{
 				TMultiMap<FString,FString>* Sec = GConfig->GetSectionPrivate( Section, 1, 0, Filename );
@@ -1184,6 +1192,8 @@ void UObject::InitClassDefaultObject( UClass* InClass )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
+	if( IsKeptSection(Class->GetPathName()) )
+		return;
 
 	// Apply to existing objects of the class, with notification.
 	if( Immediate )
@@ -2672,6 +2682,14 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	check(Filename);
 	DWORD Time=0; clock(Time);
 
+	// The level of a server is not kept: its script would come back with it in a later game.
+	UPackage* Package = Cast<UPackage>( InOuter );
+	if( !GIsEditor && (GIsRemoteClient || (Package && (Package->PackageFlags & PKG_Unsecure))) )
+	{
+		debugf( NAME_Log, TEXT("A server's level is not saved") );
+		return 0;
+	}
+
 	// Tag parent flags.
 	//!!should be user-controllable in UnrealEd.
 	if( Cast<UPackage>( InOuter ) )
@@ -3921,7 +3939,8 @@ void UCommandlet::execMain( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(Parms);
 	P_FINISH;
 
-	*(INT*)Result = Main( *Parms );
+	// The commandlets are tools that write files.
+	*(INT*)Result = appServerScript() ? 1 : Main( *Parms );
 
 	unguardexecSlow;
 }
