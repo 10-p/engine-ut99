@@ -351,7 +351,7 @@ void UModel::PostLoad()
 {
 	guard(UModel::PostLoad);
 	for( INT i=0; i<Nodes.Num(); i++ )
-		Surfs(Nodes(i).iSurf).Nodes.AddItem(i);
+		Surfs(Nodes(i).iSurf).Nodes.AddItem(i);	// CheckLoaded has seen to it that it exists
 	Super::PostLoad();
 	unguard;
 }
@@ -454,6 +454,12 @@ void UModel::CheckLoaded()
 			Node.iVertPool = 0;
 		for( INT j=0; j<Node.NumVertices; j++ )
 			Limit( FIX_Vert, Verts(Node.iVertPool+j).pVertex, Points.Num(), 0 );
+		if( !Surfs.IsValidIndex(Node.iSurf) )
+		{
+			Node.iSurf       = 0;
+			Node.NumVertices = 0;
+			Repaired[FIX_Node]++;
+		}
 		Limit( FIX_Node, Node.iFront,       Nodes .Num(), INDEX_NONE );
 		Limit( FIX_Node, Node.iBack,        Nodes .Num(), INDEX_NONE );
 		Limit( FIX_Node, Node.iPlane,       Nodes .Num(), INDEX_NONE );

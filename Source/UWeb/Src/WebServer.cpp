@@ -7,6 +7,7 @@ Revision history:
 =============================================================================*/
 
 #include "UWebPrivate.h"
+#include "UnNet.h"
 
 /*-----------------------------------------------------------------------------
 	Declarations.
@@ -174,6 +175,16 @@ void UWebResponse::SendInParts( const FString &S )
 	unguard;
 }
 
+//
+// Whether this is a player on somebody's server. The folder of the pages is the script's, and that script is the server's then:
+// no page is served.
+//
+static UBOOL IsGuest()
+{
+	UClient*     Client = UTexture::__Client;
+	UGameEngine* Game   = Client ? Cast<UGameEngine>( Client->Engine ) : NULL;
+	return Game && Game->GLevel && Game->GLevel->NetDriver && Game->GLevel->NetDriver->ServerConnection;
+}
 void UWebResponse::execIncludeBinaryFile( FFrame& Stack, RESULT_DECL )
 {
 	guard(UWebResponse::execIncludeBinaryFile);
@@ -185,7 +196,7 @@ void UWebResponse::execIncludeBinaryFile( FFrame& Stack, RESULT_DECL )
 		debugf( NAME_Log, TEXT("WebServer: Dangerous characters in filename: %s"), *Filename );//!!localize!!
 		return;
 	}
-	if( IncludePath == TEXT("") )
+	if( IncludePath == TEXT("") || IsGuest() )
 	{
 		debugf( NAME_Log, TEXT("WebServer: Bad IncludePath: %s"), *IncludePath);//!!localize!!
 		return;
@@ -215,7 +226,7 @@ void UWebResponse::execIncludeUHTM( FFrame& Stack, RESULT_DECL )
 		debugf( NAME_Log, TEXT("WebServer: Dangerous characters in filename: %s"), *Filename );//!!localize!!
 		return;
 	}
-	if( IncludePath == TEXT("") )
+	if( IncludePath == TEXT("") || IsGuest() )
 	{
 		debugf( NAME_Log, TEXT("WebServer: Bad IncludePath: %s"), *IncludePath);//!!localize!!
 		return;

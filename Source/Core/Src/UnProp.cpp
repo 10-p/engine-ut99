@@ -983,7 +983,8 @@ void UFixedArrayProperty::Serialize( FArchive& Ar )
 	guard(UFixedArrayProperty::Serialize);
 	Super::Serialize( Ar );
 	Ar << Inner << Count;
-	checkSlow(Inner);
+	if( Ar.IsLoading() && !(Inner && Count>0 && Count<=65536) )
+		appErrorf( TEXT("%s is damaged: it has no elements"), GetFullName() );
 	unguardobj;
 }
 void UFixedArrayProperty::ExportCppItem( FOutputDevice& Out ) const
@@ -1128,7 +1129,8 @@ void UArrayProperty::Serialize( FArchive& Ar )
 	guard(UArrayProperty::Serialize);
 	Super::Serialize( Ar );
 	Ar << Inner;
-	checkSlow(Inner);
+	if( Ar.IsLoading() && !Inner )
+		appErrorf( TEXT("%s is damaged: it has no elements"), GetFullName() );
 	unguardobj;
 }
 void UArrayProperty::ExportCppItem( FOutputDevice& Out ) const
@@ -1309,8 +1311,8 @@ void UMapProperty::Serialize( FArchive& Ar )
 	guard(UMapProperty::Serialize);
 	Super::Serialize( Ar );
 	Ar << Key << Value;
-	checkSlow(Key);
-	checkSlow(Value);
+	if( Ar.IsLoading() && !(Key && Value) )
+		appErrorf( TEXT("%s is damaged: it has no key or no value"), GetFullName() );
 	unguardobj;
 }
 void UMapProperty::ExportCppItem( FOutputDevice& Out ) const
@@ -1518,6 +1520,8 @@ void UStructProperty::Serialize( FArchive& Ar )
 	guard(UStructProperty::Serialize);
 	Super::Serialize( Ar );
 	Ar << Struct;
+	if( Ar.IsLoading() && !Struct )
+		appErrorf( TEXT("%s is damaged: it has no struct"), GetFullName() );
 	unguardobj;
 }
 void UStructProperty::ExportCppItem( FOutputDevice& Out ) const

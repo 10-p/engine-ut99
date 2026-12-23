@@ -419,16 +419,27 @@ void UStruct::Link( FArchive& Ar, UBOOL Props )
 			Ar.Preload( GetInheritanceSuper() );
 			PropertiesSize = Align(GetInheritanceSuper()->GetPropertiesSize(),4);
 		}
-		UProperty* Prev = NULL;
+		// No object is larger than this.
+		enum {MAX_MEMBERS=65536, MAX_STRUCT_SIZE=1<<26};
+		UProperty* Prev  = NULL;
+		INT        Count = 0;
 		for( UField* Field=Children; Field; Field=Field->Next )
 		{
+			if( ++Count>MAX_MEMBERS )
+				appErrorf( TEXT("%s is damaged: its members go round in a circle"), GetFullName() );
 			Ar.Preload( Field );
 			if( Field->GetOuter()!=this )
+			{
+				if( Ar.IsLoading() )
+					appErrorf( TEXT("%s is damaged: it has %s as a member"), GetFullName(), Field->GetFullName() );
 				break;
+			}
 			UProperty* Property = Cast<UProperty>( Field );
 			if( Property )
 			{
 				Property->Link( Ar, Prev );
+				if( Property->ArrayDim<0 || (SQWORD)Property->ArrayDim*Property->ElementSize+Property->Offset>MAX_STRUCT_SIZE )
+					appErrorf( TEXT("%s is damaged: %i elements of %i bytes"), Property->GetFullName(), Property->ArrayDim, Property->ElementSize );
 				INT NativeSize = NativePlaceholderSize( this, Property );
 				PropertiesSize = Property->Offset + (NativeSize ? NativeSize : Property->GetSize());
 				Prev = Property;
@@ -720,7 +731,7 @@ void UStruct::Serialize( FArchive& Ar )
 	Ar << ScriptSize;
 	if( Ar.IsLoading() )
 	{
-		if( ScriptSize < 0 )
+		if( ScriptSize<0 || (Ar.TotalSize()!=INDEX_NONE && ScriptSize/5>Ar.TotalSize()) )	// In memory it takes up to five times the bytes.
 			appErrorf( TEXT("%s is damaged: its code has the size %i"), GetFullName(), ScriptSize );
 		Script.Empty();
 		Script.Add( ScriptSize );
@@ -1063,6 +1074,8 @@ void UClass::Serialize( FArchive& Ar )
 	// Defaults.
 	if( Ar.IsLoading() )
 	{
+		if( Ar.Ver()>=62 && !ClassWithin )
+			appErrorf( TEXT("%s is damaged: it is within no class"), GetFullName() );
 		check(GetPropertiesSize()>=sizeof(UObject));
 		check(!GetSuperClass() || !(GetSuperClass()->GetFlags()&RF_NeedLoad));
 		Defaults.Empty( GetPropertiesSize() );
