@@ -69,7 +69,7 @@ public:
 		}
 		unguard;
 	}
-	// A name or value ends at its first line break: what follows would be read back as other settings.
+	// A setting's name or value ends at its first line break: what follows would be read back as other settings.
 	static INT LineLen( const TCHAR* Str )
 	{
 		INT Len = 0;
@@ -86,7 +86,10 @@ public:
 		FString Text;
 		for( TIterator It(*this); It; ++It )
 		{
-			Text += FString::Printf( TEXT("[%.*s]\r\n"), LineLen(*It.Key()), *It.Key() );
+			// (a section named over two lines would be read back as another one)
+			if( (*It.Key())[LineLen(*It.Key())] )
+				continue;
+			Text += FString::Printf( TEXT("[%s]\r\n"), *It.Key() );
 			for( FConfigSection::TIterator It2(It.Value()); It2; ++It2 )
 				Text += FString::Printf( TEXT("%.*s=%.*s\r\n"), LineLen(*It2.Key()), *It2.Key(), LineLen(*It2.Value()), *It2.Value() );
 			Text += FString::Printf( TEXT("\r\n") );

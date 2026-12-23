@@ -865,11 +865,11 @@ void UObject::LoadLocalized( UBOOL Propagate, UClass* Class )
 //warning: Must be safe on class-default metaobjects.
 //!!may benefit from hierarchical propagation, deleting keys that match superclass...not sure what's best yet.
 //
-// The settings that name programs to start and folders to write and clean keep their values while script of a server
-// may be running.
+// The settings that name programs to start and folders to write and clean: script of a server does not save them, and
+// SET never changes them (a key binding such script has saved may hold the command).
 static UBOOL IsKeptSection( const TCHAR* Section )
 {
-	return appServerScript() && (!appStricmp(Section,TEXT("Core.System")) || !appStricmp(Section,TEXT("Engine.StatLog")));
+	return !appStricmp(Section,TEXT("Core.System")) || !appStricmp(Section,TEXT("Engine.StatLog"));
 }
 void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 {
@@ -894,7 +894,7 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
-			if( IsKeptSection(Section) )
+			if( appServerScript() && IsKeptSection(Section) )
 				continue;
 			if( Array )
 			{
@@ -1195,7 +1195,7 @@ void UObject::InitClassDefaultObject( UClass* InClass )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
-	if( IsKeptSection(Class->GetPathName()) )
+	if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) )
 		return;
 
 	// Apply to existing objects of the class, with notification.
