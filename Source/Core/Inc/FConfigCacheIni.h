@@ -78,13 +78,23 @@ public:
 		FString Text;
 		for( TIterator It(*this); It; ++It )
 		{
-			Text += FString::Printf( TEXT("[%s]\r\n"), *It.Key() );
+			Text += FString::Printf( TEXT("[%s]\r\n"), *OneLine(It.Key()) );
 			for( FConfigSection::TIterator It2(It.Value()); It2; ++It2 )
-				Text += FString::Printf( TEXT("%s=%s\r\n"), *It2.Key(), *It2.Value() );
+				Text += FString::Printf( TEXT("%s=%s\r\n"), *OneLine(It2.Key()), *OneLine(It2.Value()) );
 			Text += FString::Printf( TEXT("\r\n") );
 		}
 		return appSaveStringToFile( Text, Filename );
 		unguard;
+	}
+private:
+	// A section and a setting are one line each.
+	static FString OneLine( const FString& Text )
+	{
+		FString Line = Text;
+		for( TCHAR* c=const_cast<TCHAR*>(*Line); *c; c++ )
+			if( *c=='\r' || *c=='\n' )
+				*c = ' ';
+		return Line;
 	}
 };
 

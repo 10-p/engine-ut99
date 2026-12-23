@@ -760,12 +760,8 @@ void UObject::LoadConfig( UBOOL Propagate, UClass* Class, const TCHAR* InFilenam
 	if( Propagate && Class->GetSuperClass() )
 		LoadConfig( Propagate, Class->GetSuperClass(), InFilename );
 	UBOOL PerObject = ((GetClass()->ClassFlags & CLASS_PerObjectConfig) && GetIndex()!=INDEX_NONE);
-	const TCHAR* Filename
-	=	InFilename
-	?	InFilename
-	:	(PerObject && Outer!=GObjTransientPkg)
-	?	GetOuter()->GetName()
-	:	*GetClass()->ClassConfigName;
+	const FString ConfigFile = appConfigFileName( (PerObject && Outer && Outer!=GObjTransientPkg) ? GetOuter()->GetName() : *GetClass()->ClassConfigName );
+	const TCHAR* Filename = InFilename ? InFilename : *ConfigFile;
 	for( TFieldIterator<UProperty> It(Class); It; ++It )
 	{
 		if( It->PropertyFlags & CPF_Config )
@@ -867,12 +863,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 {
 	guard(UObject::SaveConfig);
 	UBOOL PerObject = ((GetClass()->ClassFlags & CLASS_PerObjectConfig) && GetIndex()!=INDEX_NONE);
-	const TCHAR* Filename
-	=	InFilename
-	?	InFilename
-	:	(PerObject && Outer!=GObjTransientPkg)
-	?	GetOuter()->GetName()
-	:	*GetClass()->ClassConfigName;
+	const FString ConfigFile = appConfigFileName( (PerObject && Outer && Outer!=GObjTransientPkg) ? GetOuter()->GetName() : *GetClass()->ClassConfigName );
+	const TCHAR* Filename = InFilename ? InFilename : *ConfigFile;
 	for( TFieldIterator<UProperty> It(GetClass()); It; ++It )
 	{
 		if( (It->PropertyFlags & Flags)==Flags )
@@ -966,7 +958,7 @@ void UObject::ResetConfig( UClass* Class )
 			if( Value )
 			{
 				*Value++ = 0;
-				GConfig->SetString( Class->GetPathName(), Key, Value, *Class->ClassConfigName );
+				GConfig->SetString( Class->GetPathName(), Key, Value, *appConfigFileName(*Class->ClassConfigName) );
 			}
 		}
 	}

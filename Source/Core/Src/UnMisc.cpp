@@ -1497,6 +1497,30 @@ CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key )
 		||	appStrnicmp( Key, TEXT("Paths"),     5 )==0 );
 }
 
+//
+// The last part of a path: the name of the file alone.
+//
+CORE_API const TCHAR* appFileNameOnly( const TCHAR* Path )
+{
+	for( const TCHAR* c=Path; *c; c++ )
+		if( *c=='/' || *c=='\\' || *c==':' )
+			Path = c+1;
+	return Path;
+}
+
+//
+// The ini file for the name of a class's config or of an object: always one in the System folder.
+//
+CORE_API FString appConfigFileName( const TCHAR* Name )
+{
+	guard(appConfigFileName);
+	FString File = appFileNameOnly( Name );
+	if( File.InStr(TEXT("."))!=INDEX_NONE && File.Right(4)!=TEXT(".ini") )
+		File += TEXT(".ini");
+	return File;
+	unguard;
+}
+
 /*-----------------------------------------------------------------------------
 	High level file functions.
 -----------------------------------------------------------------------------*/
