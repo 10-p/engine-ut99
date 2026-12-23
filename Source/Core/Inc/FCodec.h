@@ -83,6 +83,8 @@ public:
 		while( !In.AtEnd() )
 		{
 			INT First, Last;
+			if( In.TotalSize()-In.Tell()<3*(INT)sizeof(INT) )
+				return 0;
 			In << DecompressLength << First << Last;
 			if( DecompressLength<0 || DecompressLength>MAX_BUFFER_SIZE || DecompressLength>=In.TotalSize()-In.Tell() || First<0 || First>DecompressLength )
 				return 0;

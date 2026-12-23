@@ -185,6 +185,18 @@ static UBOOL IsGuest()
 	UGameEngine* Game   = Client ? Cast<UGameEngine>( Client->Engine ) : NULL;
 	return Game && Game->GLevel && Game->GLevel->NetDriver && Game->GLevel->NetDriver->ServerConnection;
 }
+
+//
+// Whether a page can be served. A script that a server left behind may still run when the player is no guest any more: on a
+// player's computer the pages are in the folders of the game, and settings are no pages.
+//
+static UBOOL IsServed( const FString& IncludePath, const FString& Filename )
+{
+	guard(IsServed);
+	return	IncludePath!=TEXT("") && !IsGuest()
+		&&	(!GIsClient || (appIsGamePath(*IncludePath) && Filename.InStr(TEXT(":"))==INDEX_NONE && Filename.Caps().InStr(TEXT(".INI"))==INDEX_NONE));
+	unguard;
+}
 void UWebResponse::execIncludeBinaryFile( FFrame& Stack, RESULT_DECL )
 {
 	guard(UWebResponse::execIncludeBinaryFile);
@@ -196,7 +208,7 @@ void UWebResponse::execIncludeBinaryFile( FFrame& Stack, RESULT_DECL )
 		debugf( NAME_Log, TEXT("WebServer: Dangerous characters in filename: %s"), *Filename );//!!localize!!
 		return;
 	}
-	if( IncludePath == TEXT("") || IsGuest() )
+	if( !IsServed(IncludePath,Filename) )
 	{
 		debugf( NAME_Log, TEXT("WebServer: Bad IncludePath: %s"), *IncludePath);//!!localize!!
 		return;
@@ -226,7 +238,7 @@ void UWebResponse::execIncludeUHTM( FFrame& Stack, RESULT_DECL )
 		debugf( NAME_Log, TEXT("WebServer: Dangerous characters in filename: %s"), *Filename );//!!localize!!
 		return;
 	}
-	if( IncludePath == TEXT("") || IsGuest() )
+	if( !IsServed(IncludePath,Filename) )
 	{
 		debugf( NAME_Log, TEXT("WebServer: Bad IncludePath: %s"), *IncludePath);//!!localize!!
 		return;

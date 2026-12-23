@@ -3637,7 +3637,8 @@ void UObject::execSetPropertyText( FFrame& Stack, RESULT_DECL )
 	if
 	(	(Property)
 	&&	(Property->GetFlags() & RF_Public)
-	&&	!(Property->PropertyFlags & CPF_Const) )
+	&&	!(Property->PropertyFlags & CPF_Const)
+	&&	!appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), *PropName, *PropValue ) )
 		Property->ImportText( *PropValue, (BYTE*)this + Property->Offset, PPF_Localized );
 
 	unguardexecSlow;
@@ -3834,11 +3835,22 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 		appMemzero( Frame, Function->PropertiesSize );
 		FFrame NewStack( this, Function, 0, Frame );
 		FOutParmRec Outs[MAX_FUNC_PARMS], *Out = Outs;
-		for( UProperty* Property=(UProperty*)Function->Children; *Stack.Code!=EX_EndFunctionParms; Property=(UProperty*)Property->Next )
+		UProperty* Property = (UProperty*)Function->Children;
+		for( ; *Stack.Code!=EX_EndFunctionParms; Property=(UProperty*)Property->Next )
 		{
+			if( !Property || (Property->PropertyFlags & (CPF_Parm|CPF_ReturnParm))!=CPF_Parm )
+			{
+				// Pass over the parameters that this function lacks.
+				FArchive Ar;
+				INT iCode = Stack.Code - &Stack.Node->Script(0);
+				while( Stack.Node->Script(iCode)!=EX_EndFunctionParms )
+					Stack.Node->SerializeExpr( iCode, Ar );
+				Stack.Code = &Stack.Node->Script(iCode);
+				break;
+			}
 			GPropAddr = NULL;
 			Stack.Step( Stack.Object, NewStack.Locals + Property->Offset );
-			if( (Property->PropertyFlags & CPF_OutParm) && GPropAddr )
+			if( (Property->PropertyFlags & CPF_OutParm) && GPropAddr && Out<Outs+MAX_FUNC_PARMS )
 			{
 				Out->PropAddr = GPropAddr;
 				Out->Property = Property;

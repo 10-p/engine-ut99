@@ -191,6 +191,8 @@ class ENGINE_API UBspNodes : public UObject
 			for( INT i=0; i<Element.Num(); i++ )
 				Ar << Element(i);
 			Ar << AR_INDEX(_NumZones);
+			if( _NumZones<0 || _NumZones>FBspNode::MAX_ZONES )
+				appErrorf( TEXT("%s is damaged: it has %i zones"), GetFullName(), _NumZones );
 			for( INT i=0; i<_NumZones; i++ )
 				Ar << _Zones[i];
 		}

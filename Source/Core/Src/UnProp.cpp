@@ -752,7 +752,9 @@ const TCHAR* UObjectProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT P
 			UClass* ObjectClass = FindObject<UClass>( ANY_PACKAGE, Temp );
 			if( !ObjectClass )
 				return NULL;
-			*(UObject**)Data = StaticFindObject( ObjectClass, ANY_PACKAGE, Other );
+			// The text names the kind, which has to be one that C++ and script expect here.
+			UObject* Object = StaticFindObject( ObjectClass, ANY_PACKAGE, Other );
+			*(UObject**)Data = Object && Object->IsA(PropertyClass) ? Object : NULL;
 			if( !*(UObject**)Data )
 				return NULL;
 		}
@@ -782,7 +784,7 @@ const TCHAR* UClassProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Po
 	{
 		// Validate metaclass.
 		UClass*& C = *(UClass**)Data;
-		if( C && C->GetClass()!=UClass::StaticClass() || !C->IsChildOf(MetaClass) )
+		if( C && (C->GetClass()!=UClass::StaticClass() || !C->IsChildOf(MetaClass)) )
 			C = NULL;
 	}
 	return Result;
@@ -948,6 +950,9 @@ void UFixedArrayProperty::Link( FArchive& Ar, UProperty* Prev )
 	Super::Link( Ar, Prev );
 	Ar.Preload( Inner );
 	Inner->Link( Ar, NULL );
+	enum {MAX_FIXED_SIZE=1<<26};
+	if( Inner->ElementSize<0 || (SQWORD)Inner->ElementSize*Count>MAX_FIXED_SIZE )
+		appErrorf( TEXT("%s is damaged: %i elements of %i bytes"), GetFullName(), Count, Inner->ElementSize );
 	ElementSize    = Inner->ElementSize * Count;
 	Offset         = Align( GetOuterUField()->GetPropertiesSize(), PROPERTY_ALIGNMENT );
 	if( !(PropertyFlags & CPF_Native) )
@@ -1510,7 +1515,7 @@ UBOOL UStructProperty::NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* D
 		for( TFieldIterator<UProperty> It(Struct); It; ++It )
 			if( Map->ObjectToIndex(*It)!=INDEX_NONE )
 				for( INT i=0; i<It->ArrayDim; i++ )
-					It->NetSerializeItem( Ar, Map, (BYTE*)Data+It->Offset+i*It->ArrayDim );
+					It->NetSerializeItem( Ar, Map, (BYTE*)Data+It->Offset+i*It->ElementSize );
 	}
 	return 1;
 	unguardobjSlow;

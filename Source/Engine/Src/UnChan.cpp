@@ -577,6 +577,19 @@ void UActorChannel::Close()
 }
 
 //
+// The actor is gone: nothing that still arrives for it is of use.
+//
+void UActorChannel::LoseActor()
+{
+	guard(UActorChannel::LoseActor);
+	if( Connection->ActorChannels.FindRef( Actor )==this )
+		Connection->ActorChannels.Remove( Actor );
+	Actor  = NULL;
+	Broken = 1;
+	unguard;
+}
+
+//
 // Time passes...
 //
 void UActorChannel::Tick()
@@ -749,6 +762,12 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				return;
 			}
 		}
+		if( InActor->bDeleteMe || InActor->GetLevel()!=Level )
+		{
+			debugf( NAME_DevNet, TEXT("Channel %i is for %s, which is gone"), ChIndex, InActor->GetFullName() );
+			Broken = 1;
+			return;
+		}
 		debugfSlow( NAME_DevNetTraffic, TEXT("      Spawn %s:"), InActor->GetFullName() );
 		SetChannelActor( InActor );
 		unguard;
@@ -862,8 +881,10 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		}
 		unguard;
 
-		// Process important changed properties.
+		// Process important changed properties. They can lead to the end of the actor, as a call can.
 		Actor->PostNetReceive();
+		if( !Actor )
+			return;
 
 		// As v436 does, an actor this channel spawned gets PostNetBeginPlay once, after its first
 		// batch of replicated properties has arrived.
@@ -923,6 +944,8 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				if( Destruct->Offset < Function->ParmsSize )
 					Destruct->DestroyValue( Parms + Destruct->Offset );}
 			Mark.Pop();
+			if( !Actor )
+				return;
 
 			// Next.
 			RepIndex   = Bunch.ReadInt( ClassCache->GetMaxIndex() );

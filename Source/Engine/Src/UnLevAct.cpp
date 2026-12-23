@@ -323,8 +323,8 @@ UBOOL ULevel::DestroyActor( AActor* ThisActor, UBOOL bNetForce )
 	if( NetDriver )
 		NetDriver->NotifyActorDestroyed( ThisActor );
 
-	// If demo recording, notify the demo.
-	if( DemoRecDriver && !DemoRecDriver->ServerConnection )
+	// Notify the demo, which is recorded or played.
+	if( DemoRecDriver )
 		DemoRecDriver->NotifyActorDestroyed( ThisActor );
 
 	// Remove the actor from the actor list.

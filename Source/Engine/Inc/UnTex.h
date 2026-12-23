@@ -373,6 +373,15 @@ class ENGINE_API UTexture : public UBitmap
 	UBOOL Compress( ETextureFormat Format, UBOOL Mipmap );
 	UBOOL Decompress( ETextureFormat Format );
 	INT DefaultLOD();
+	void CheckDrawn( INT MinSize, INT MaxSize );
+
+	// Whether the first picture has palette indices for the size that the texture says it has, rows found by the bits included.
+	UBOOL HasTexels()
+	{
+		return	Format==TEXF_P8 && Mips.Num() && USize>0 && VSize>0 && Mips(0).USize==USize && Mips(0).VSize==VSize
+			&&	Mips(0).UBits==UBits && Mips(0).VBits==VBits && UBits<16 && VBits<16
+			&&	Mips(0).DataArray.Num()>=(SQWORD)(1<<UBits)*(1<<VBits);
+	}
 
 	// UTexture accessors.
 	UTexture* Get( DOUBLE Time )

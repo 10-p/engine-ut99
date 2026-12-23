@@ -89,6 +89,8 @@ void FOutputDevice::Logf( const TCHAR* Fmt, ... )
 void FArray::Realloc( INT ElementSize )
 {
 	guard(FArray::Realloc);
+	if( ArrayMax<ArrayNum || (SQWORD)ArrayMax*ElementSize>MAXINT )
+		appErrorf( TEXT("Array of %i elements of %i bytes"), Max(ArrayMax,ArrayNum), ElementSize );
 	INT TotalSize = ArrayMax * ElementSize;
 	Data = appRealloc( Data, TotalSize, TEXT("FArray") );
 	unguardf(( TEXT("%i*%i"), ArrayMax, ElementSize ));
@@ -1503,14 +1505,17 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 
 //
 // The folders of the game come from the ini file alone: these settings stay as they are while the game runs. Mods such
-// as OldSkool move the saved games to another folder of the game, and may.
+// as OldSkool move the saved games to another folder of the game, and may. The programs that a server starts for its
+// logs are its owner's choice: no script changes them on a player's computer, where that server may start later.
 //
 CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value )
 {
+	if( !GIsRunning || GIsEditor )
+		return 0;
+	if( GIsClient && (appStrnicmp( Key, TEXT("LocalBatcher"), 12 )==0 || appStrnicmp( Key, TEXT("WorldBatcher"), 12 )==0) )
+		return 1;
 	return
-		GIsRunning
-	&&	!GIsEditor
-	&&	appStricmp( Section, TEXT("Core.System") )==0
+		appStricmp( Section, TEXT("Core.System") )==0
 	&&	(	(appStrnicmp( Key, TEXT("SavePath"), 8 )==0 && (!appIsGamePath(Value) || appStrlen(Value)>200))
 		||	appStrnicmp( Key, TEXT("CachePath"), 9 )==0
 		||	appStrnicmp( Key, TEXT("CacheExt"),  8 )==0
@@ -1547,7 +1552,8 @@ CORE_API FString appConfigFileName( const TCHAR* Name )
 CORE_API UBOOL appIsGamePath( const TCHAR* Path )
 {
 	guard(appIsGamePath);
-	if( *Path=='/' || *Path=='\\' || appStrchr(Path,':') )
+	// An ini gives a value in quotes back without them.
+	if( *Path=='/' || *Path=='\\' || appStrchr(Path,':') || appStrchr(Path,'"') )
 		return 0;
 	for( INT Part=0; ; Part++ )
 	{
@@ -1600,12 +1606,19 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 		UBOOL Allowed = Part.Len()!=0;
 		for( INT i=0; i<ARRAY_COUNT(Options) && Allowed; i++ )
 		{
-			for( const TCHAR* Found=appStrfind(*Text,Options[i]); Found && Allowed; Found=appStrfind(Found+1,Options[i]) )
+			// With its quotes and without: which of them the new process sees depends on the system.
+			for( INT Raw=0; Raw<2; Raw++ )
 			{
-				FString Value = Found + appStrlen(Options[i]);
-				Allowed = Exts[i] && Value.Right(4)==Exts[i];
-				for( const TCHAR* c=*Value; *c && Allowed; c++ )
-					Allowed = appIsAlnum(*c) || *c=='_' || *c=='-' || *c=='.';
+				for( const TCHAR* Found=appStrfind(Raw ? *Part : *Text,Options[i]); Found && Allowed; Found=appStrfind(Found+1,Options[i]) )
+				{
+					FString Value;
+					for( const TCHAR* c=Found+appStrlen(Options[i]); *c; c++ )
+						if( *c!='"' )
+							Value += FString::Chr( *c );
+					Allowed = Exts[i] && Value.Right(4)==Exts[i];
+					for( const TCHAR* c=*Value; *c && Allowed; c++ )
+						Allowed = appIsAlnum(*c) || *c=='_' || *c=='-' || *c=='.';
+				}
 			}
 		}
 		if( Allowed )
