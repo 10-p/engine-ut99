@@ -1143,8 +1143,9 @@ inline INT URender::AMD3DClipBspSurf( INT iNode, FTransform**& Result )
 
 static inline INT Clip( FTransform** Dest, FTransform** Src, INT SrcNum )
 {
+	// A convex polygon gets one point more. Of one that is not, no more is made than there is room for.
 	INT DestNum=0;
-	for( INT i=0,j=SrcNum-1; i<SrcNum; j=i++ )
+	for( INT i=0,j=SrcNum-1; i<SrcNum && DestNum<=FBspNode::MAX_FINAL_VERTICES-2; j=i++ )
 	{
 		if( *(INT*)(Dot+j) >= 0 )
 		{
@@ -1166,7 +1167,7 @@ static inline INT Clip( FTransform** Dest, FTransform** Src, INT SrcNum )
 static inline INT Clip( FTransTexture** Dest, FTransTexture** Src, INT SrcNum )
 {
 	INT DestNum=0;
-	for( INT i=0,j=SrcNum-1; i<SrcNum; j=i++ )
+	for( INT i=0,j=SrcNum-1; i<SrcNum && DestNum<=FBspNode::MAX_FINAL_VERTICES-2; j=i++ )
 	{
 		if( *(INT*)(Dot+j) >= 0 )
 		{
@@ -1974,7 +1975,7 @@ void URender::OccludeBsp( FSceneNode* Frame )
 
 	// If inside a warp zone, skip out and give this span buffer to the other side.
 	AWarpZoneInfo* Warp = (AWarpZoneInfo*)Model->Zones[iViewZone].ZoneActor;
-	if( Warp && Warp->IsA(AWarpZoneInfo::StaticClass()) && Warp->OtherSideActor && Warp->OtherSideLevel )
+	if( Warp && Warp->IsA(AWarpZoneInfo::StaticClass()) && Warp->OtherSideActor && Warp->OtherSideLevel && (DWORD)Warp->OtherSideActor->iWarpZone<FBspNode::MAX_ZONES )
 	{
 		guard(HandleInWarp);
 		CreateChildFrame
@@ -2355,7 +2356,7 @@ void URender::OccludeBsp( FSceneNode* Frame )
 							if( Warp->OtherSideLevel==NULL || Warp->OtherSideActor==NULL )
 							{
 								Warp->eventGenerate();
-								if( Warp->OtherSideLevel==NULL || Warp->OtherSideActor==NULL )
+								if( Warp->OtherSideLevel==NULL || Warp->OtherSideActor==NULL || (DWORD)Warp->OtherSideActor->iWarpZone>=FBspNode::MAX_ZONES )
 									goto NormalZone;
 							}
 

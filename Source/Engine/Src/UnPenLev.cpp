@@ -247,7 +247,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 					// We need to download this package.
 					FilesNeeded++;
 					Info.PackageFlags |= PKG_Need;
-					if( !NetDriver->AllowDownloads || !(Info.PackageFlags & PKG_AllowDownload) )
+					if( !NetDriver->AllowDownloads || !(Info.PackageFlags & PKG_AllowDownload) || Info.FileSize<=0 || Info.FileSize>MAX_DOWNLOAD_SIZE )
 					{
 						Error = FString::Printf( TEXT("Downloading '%s' not allowed"), Info.Parent->GetName() );
 						// As v436 does, close the control channel first (a client's RemoteVersion stays 0,

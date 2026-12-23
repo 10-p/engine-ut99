@@ -577,6 +577,8 @@ void URender::DrawLodMesh
 		// Lock the textures, each for the flags its materials are drawn with (UTexture::LockForDraw).
 		UTexture* EnvironmentMap = NULL;
 		check(Mesh->Textures.Num()<=ARRAY_COUNT(TextureInfo));
+		for( INT i=Mesh->Textures.Num(); i<ARRAY_COUNT(Textures); i++ )
+			Textures[i] = NULL;	// A triangle can ask for one that the mesh does not have.
 		appMemzero( SkinFlags, sizeof(SkinFlags) );
 		for( INT m=0; m<Mesh->Materials.Num(); m++ )
 			if( Mesh->Materials(m).TextureIndex<ARRAY_COUNT(SkinFlags) )

@@ -819,6 +819,7 @@ void ULevel::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 	FMemMark EngineMark(GEngineMem);
 	GInitRunaway();
 	InTick=1;
+	NewlySpawned = TickingSpawned = NULL;	// The last tick's are gone with its memory.
 
 	//Keep actor time profile FIXME TEMP!!!
 	Info->AvgAITime = 0.95 * GetLevelInfo()->AvgAITime + 0.05 * 1000 * GSecondsPerCycle * ActorTickCycles;
@@ -885,19 +886,21 @@ void ULevel::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 	{
 		// Tick all actors, owners before owned.
 		guard(TickAllActors);
-		NewlySpawned = NULL;
-		INT Updated  = 0;
+		INT Updated = 0;
 		for( INT iActor=iFirstDynamicActor; iActor<Actors.Num(); iActor++ )
 			if( Actors( iActor ) )
 				Updated += Actors( iActor )->Tick(DeltaSeconds,TickType);
 		while( NewlySpawned && Updated )
 		{
-			FActorLink* Link = NewlySpawned;
-			NewlySpawned     = NULL;
-			Updated          = 0;
-			for( Link; Link; Link=Link->Next )
-				if( Link->Actor->bTicked!=(DWORD)Ticked )
-					Updated += Link->Actor->Tick( DeltaSeconds, TickType );
+			TickingSpawned = NewlySpawned;
+			NewlySpawned   = NULL;
+			Updated        = 0;
+			for( ; TickingSpawned; TickingSpawned=TickingSpawned->Next )
+			{
+				AActor* Actor = TickingSpawned->Actor;
+				if( Actor && Actor->bTicked!=(DWORD)Ticked )
+					Updated += Actor->Tick( DeltaSeconds, TickType );
+			}
 		}
 		unguard;
 	}

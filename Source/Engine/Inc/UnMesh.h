@@ -201,6 +201,9 @@ struct FMeshVertConnect
 	UMesh.
 -----------------------------------------------------------------------------*/
 
+// How many textures a mesh can have, and how many vertices a frame.
+enum {MAX_MESH_TEXTURES=16, MAX_FRAME_VERTS=65535};
+
 //
 // A mesh, completely describing a 3D object (creature, weapon, etc) and
 // its animation sequences.  Does not reference textures.
@@ -240,6 +243,9 @@ class ENGINE_API UMesh : public UPrimitive
 	// UObject interface.
 	UMesh();
 	void Serialize( FArchive& Ar );
+	void CheckLoaded();
+	void LoadFrames();
+	INT GetFrameOffset( INT Frame ) const;
 
 	// UPrimitive interface.
 	FBox GetRenderBoundingBox( const AActor* Owner, UBOOL Exact );
@@ -339,6 +345,7 @@ class ENGINE_API ULodMesh : public UMesh
 	//  UObject interface.
 	ULodMesh(){};
 	void Serialize( FArchive& Ar );
+	void CheckFaces();
 
 	//  UMesh interface.
 	void SetScale( FVector NewScale );

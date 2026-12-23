@@ -152,6 +152,7 @@ class ENGINE_API ULevel : public ULevelBase
 	class FMovingBrushTrackerBase* BrushTracker;
 	AActor* FirstDeleted;
 	struct FActorLink* NewlySpawned;
+	struct FActorLink* TickingSpawned;	// What is left of the spawned actors that Tick is going through.
 	UBOOL InTick, Ticked;
 	INT iFirstDynamicActor, iFirstNetRelevantActor, NetTag; // v436: iFirstNetRelevantActor starts the static always-relevant actors.
 	BYTE ZoneDist[64][64];
@@ -204,6 +205,8 @@ class ENGINE_API ULevel : public ULevelBase
 	virtual INT TickDemoRecord( FLOAT DeltaSeconds );
 	virtual INT TickDemoPlayback( FLOAT DeltaSeconds );
 	virtual void UpdateTime( ALevelInfo* Info );
+	void CheckLoaded();		// of a loaded level
+	UBOOL IsPlayable();
 	virtual void WelcomePlayer( UNetConnection* Connection, TCHAR* Optional=TEXT("") );
 
 	// FNetworkNotify interface.

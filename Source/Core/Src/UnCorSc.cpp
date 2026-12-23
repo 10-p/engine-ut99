@@ -16,6 +16,35 @@ Revision history:
 static BYTE* GNullContextResult = NULL;
 static INT   GNullContextSize   = 0;
 
+// The expression of a foreach that begins just now.
+static BYTE* GIteratorCode      = NULL;
+
+//
+// There is no object or class to go on in: leave out what the script wants there. The result is zero, as far as the
+// compiler knew its size; of a string it did not, so that stays as it is.
+//
+static void SkipContext( FFrame& Stack, RESULT_DECL, UBOOL bIterator )
+{
+	INT wSkip  = Stack.ReadWord();
+	BYTE bSize = *Stack.Code++;
+	Stack.Code += wSkip;
+	GPropAddr = NULL;
+	GProperty = NULL;
+	if( Result )
+	{
+		appMemzero( Result, bSize );
+		GNullContextResult = (BYTE*)Result;
+		GNullContextSize   = bSize;
+	}
+
+	// A foreach over the actors of nobody ends at once. What follows is the place of its end.
+	if( bIterator )
+	{
+		INT wEndOffset = Stack.ReadWord();
+		Stack.Code     = &Stack.Node->Script(wEndOffset + 1);
+	}
+}
+
 /*-----------------------------------------------------------------------------
 	Globals.
 -----------------------------------------------------------------------------*/
@@ -75,6 +104,10 @@ void FFrame::Serialize( const TCHAR* V, EName Event )
 // If state is NAME_None or was not found, goes to no state.
 // Returns 1 if we went to a state, 0 if went to no state.
 //
+UObject* FStateFrame::Executor    = NULL;
+UStruct* FStateFrame::PendingNode = NULL;
+BYTE*    FStateFrame::PendingCode = NULL;
+UBOOL    FStateFrame::IsPending   = 0;
 EGotoState UObject::GotoState( FName NewState )
 {
 	guard(UObject::GotoState);
@@ -249,6 +282,7 @@ IMPLEMENT_FUNCTION( UObject, EX_DefaultVariable, execDefaultVariable );
 void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 {
 	guard(UObject::execClassContext);
+	const UBOOL bIterator = GIteratorCode==Stack.Code-1;
 
 	// Get class expression.
 	UClass* ClassContext=NULL;
@@ -263,17 +297,7 @@ void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		Stack.Logf( TEXT("Accessed null class context") );
-		INT wSkip = Stack.ReadWord();
-		BYTE bSize = *Stack.Code++;
-		Stack.Code += wSkip;
-		GPropAddr = NULL;
-		GProperty = NULL;
-		if( Result )
-		{
-			appMemzero( Result, bSize );
-			GNullContextResult = (BYTE*)Result;
-			GNullContextSize   = bSize;
-		}
+		SkipContext( Stack, Result, bIterator );
 	}
 	unguardexec;
 }
@@ -648,6 +672,7 @@ IMPLEMENT_FUNCTION( UObject, EX_Self, execSelf );
 void UObject::execContext( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(UObject::execContext);
+	const UBOOL bIterator = GIteratorCode==Stack.Code-1;
 
 	// Get actor variable.
 	UObject* NewContext=NULL;
@@ -662,17 +687,7 @@ void UObject::execContext( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		Stack.Logf( TEXT("Accessed None") );
-		INT wSkip = Stack.ReadWord();
-		BYTE bSize = *Stack.Code++;
-		Stack.Code += wSkip;
-		GPropAddr = NULL;
-		GProperty = NULL;
-		if( Result )
-		{
-			appMemzero( Result, bSize );
-			GNullContextResult = (BYTE*)Result;
-			GNullContextSize   = bSize;
-		}
+		SkipContext( Stack, Result, bIterator );
 	}
 	unguardexecSlow;
 }
@@ -3497,6 +3512,14 @@ void UObject::execGotoState( FFrame& Stack, RESULT_DECL )
 	P_GET_NAME_OPTX( L, NAME_None );
 	P_FINISH;
 
+	// The object's own state code has to finish the statement that this call is a part of.
+	static INT Depth = 0;
+	const UBOOL bExecuting = StateFrame && FStateFrame::Executor==this;
+	UStruct*    OldNode    = bExecuting ? StateFrame->Node : NULL;
+	BYTE*       OldCode    = bExecuting ? StateFrame->Code : NULL;
+	if( bExecuting )
+		Depth++;
+
 	// Go to the state.
 	EGotoState Result = GOTOSTATE_Success;
 	if( S!=CurrentStateName )
@@ -3518,6 +3541,14 @@ void UObject::execGotoState( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		// Safely preempted by another GotoState.
+	}
+	if( bExecuting && --Depth==0 )
+	{
+		FStateFrame::PendingNode = StateFrame->Node;
+		FStateFrame::PendingCode = StateFrame->Code;
+		FStateFrame::IsPending   = 1;
+		StateFrame->Node         = OldNode;
+		StateFrame->Code         = OldCode;
 	}
 	unguardexecSlow;
 }
@@ -3560,6 +3591,17 @@ IMPLEMENT_FUNCTION( UObject, 118, execDisable );
 // Property text //
 ///////////////////
 
+//
+// Whether an object is a UDP link: a server's status queries come in through one, from anybody.
+//
+static UBOOL IsUdpLink( UObject* Object )
+{
+	for( UClass* Test=Object ? Object->GetClass() : NULL; Test; Test=Test->GetSuperClass() )
+		if( appStricmp( Test->GetName(), TEXT("UdpLink") )==0 )
+			return 1;
+	return 0;
+}
+
 void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(UObject::execGetPropertyText);
@@ -3567,10 +3609,13 @@ void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(PropName);
 	P_FINISH;
 
+	// A status query names the property it wants. The game's script would give out the passwords that players typed.
 	UProperty* Property=FindField<UProperty>( Class, *PropName );
+	if( Property && PropName.Caps().InStr(TEXT("PASSWORD"))!=INDEX_NONE && IsUdpLink(Stack.Object) )
+		Property = NULL;
 	if( Property && (Property->GetFlags() & RF_Public) )
 	{
-		TCHAR Temp[1024]=TEXT("");//!!
+		FString Temp;
 		Property->ExportText( 0, Temp, (BYTE*)this, (BYTE*)this, PPF_Localized );
 		*(FString*)Result = Temp;
 	}
@@ -3705,7 +3750,9 @@ IMPLEMENT_FUNCTION(UObject,303,execIsA);
 -----------------------------------------------------------------------------*/
 
 void UObject::execIterator( FFrame& Stack, RESULT_DECL )
-{}
+{
+	GIteratorCode = Stack.Code;
+}
 IMPLEMENT_FUNCTION( UObject, EX_Iterator, execIterator );
 
 /*-----------------------------------------------------------------------------

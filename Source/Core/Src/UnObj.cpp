@@ -576,7 +576,7 @@ void UObject::ExportProperties
 			for( INT j=0; j<It->ArrayDim; j++ )
 			{
 				// Export single element.
-				TCHAR Value[4096];
+				FString Value;
 				if( It->ExportText( j, Value, Object, (DiffClass && DiffClass->IsChildOf(It.GetStruct())) ? Diff : NULL, PPF_Delimited ) )
 				{
 					if
@@ -592,9 +592,10 @@ void UObject::ExportProperties
 						}
 					}
 					if( It->ArrayDim == 1 )
-						Out.Logf( TEXT("%s %s=%s\r\n"), appSpc(Indent), It->GetName(), Value );
+						Out.Logf( TEXT("%s %s="), appSpc(Indent), It->GetName() );
 					else
-						Out.Logf( TEXT("%s %s(%i)=%s\r\n"), appSpc(Indent), It->GetName(), j, Value );
+						Out.Logf( TEXT("%s %s(%i)="), appSpc(Indent), It->GetName(), j );
+					Out.Log( Value + TEXT("\r\n") );
 				}
 			}
 		}
@@ -763,12 +764,8 @@ void UObject::LoadConfig( UBOOL Propagate, UClass* Class, const TCHAR* InFilenam
 	if( Propagate && Class->GetSuperClass() )
 		LoadConfig( Propagate, Class->GetSuperClass(), InFilename );
 	UBOOL PerObject = ((GetClass()->ClassFlags & CLASS_PerObjectConfig) && GetIndex()!=INDEX_NONE);
-	const TCHAR* Filename
-	=	InFilename
-	?	InFilename
-	:	(PerObject && Outer!=GObjTransientPkg)
-	?	GetOuter()->GetName()
-	:	*GetClass()->ClassConfigName;
+	const FString ConfigFile = appConfigFileName( (PerObject && Outer && Outer!=GObjTransientPkg) ? GetOuter()->GetName() : *GetClass()->ClassConfigName );
+	const TCHAR* Filename = InFilename ? InFilename : *ConfigFile;
 	for( TFieldIterator<UProperty> It(Class); It; ++It )
 	{
 		if( It->PropertyFlags & CPF_Config )
@@ -870,23 +867,22 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 {
 	guard(UObject::SaveConfig);
 	UBOOL PerObject = ((GetClass()->ClassFlags & CLASS_PerObjectConfig) && GetIndex()!=INDEX_NONE);
-	const TCHAR* Filename
-	=	InFilename
-	?	InFilename
-	:	(PerObject && Outer!=GObjTransientPkg)
-	?	GetOuter()->GetName()
-	:	*GetClass()->ClassConfigName;
+	const FString ConfigFile = appConfigFileName( (PerObject && Outer && Outer!=GObjTransientPkg) ? GetOuter()->GetName() : *GetClass()->ClassConfigName );
+	const TCHAR* Filename = InFilename ? InFilename : *ConfigFile;
 	for( TFieldIterator<UProperty> It(GetClass()); It; ++It )
 	{
 		if( (It->PropertyFlags & Flags)==Flags )
 		{
-			TCHAR TempKey[256], Value[1024]=TEXT("");
+			TCHAR TempKey[256];
+			FString Value;
 			const TCHAR*    Key     = It->GetName();
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
 			if( Array )
 			{
+				if( appIsProtectedSetting( Section, Key, TEXT("") ) )
+					continue;
 				TMultiMap<FString,FString>* Sec = GConfig->GetSectionPrivate( Section, 1, 0, Filename );
 				check(Sec);
 				Sec->Remove( Key );
@@ -894,10 +890,10 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 				INT     Size = Array->Inner->ElementSize;
 				for( INT i=0; i<Ptr->Num(); i++ )
 				{
-					TCHAR Buffer[1024]=TEXT("");
+					FString Buffer;
 					BYTE* Dest = (BYTE*)Ptr->GetData() + i*Size;
 					Array->Inner->ExportTextItem( Buffer, Dest, Dest, 0 );
-					Sec->Add( Key, Buffer );
+					Sec->Add( Key, *Buffer );
 				}
 			}
 			else if( Map )
@@ -923,7 +919,7 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 					Key = TempKey;
 				}
 				It->ExportText( Index, Value, (BYTE*)this, (BYTE*)this, 0 );
-				GConfig->SetString( Section, Key, Value, Filename );
+				GConfig->SetString( Section, Key, *Value, Filename );
 			}
 		}
 	}
@@ -967,7 +963,7 @@ void UObject::ResetConfig( UClass* Class )
 			if( Value )
 			{
 				*Value++ = 0;
-				GConfig->SetString( Class->GetPathName(), Key, Value, *Class->ClassConfigName );
+				GConfig->SetString( Class->GetPathName(), Key, Value, *appConfigFileName(*Class->ClassConfigName) );
 			}
 		}
 	}
@@ -1750,10 +1746,10 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			(	ParseToken( Str, PropertyName, ARRAY_COUNT(PropertyName), 1 )
 			&&	(Property=FindField<UProperty>( Class, PropertyName))!=NULL )
 			{
-				TCHAR Temp[256]=TEXT("");
+				FString Temp;
 				if( Class->Defaults.Num() )
 					Property->ExportText( 0, Temp, &Class->Defaults(0), &Class->Defaults(0), PPF_Localized );
-				Ar.Log( Temp );
+				Ar.Log( *Temp );
 			}
 			else Ar.Logf( NAME_ExecWarning, TEXT("Unrecognized property %s"), PropertyName );
 		}
@@ -1776,7 +1772,10 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				while( *Str==' ' )
 					Str++;
-				GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
+				if( appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), PropertyName, Str ) )
+					Ar.Logf( NAME_ExecWarning, TEXT("%s can only be changed in the ini file"), PropertyName );
+				else
+					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
 			}
 			else Ar.Logf( NAME_ExecWarning, TEXT("Unrecognized property %s"), PropertyName );
 		}
@@ -2008,6 +2007,19 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 //
 // Safe load error-handling.
 //
+//
+// Drop a loaded reference to an object of another kind than C++ takes it for.
+//
+void UObject::CheckReference( UObject*& Object, UClass* Expected )
+{
+	guardSlow(UObject::CheckReference);
+	if( Object->GetClass() && !Object->IsA(Expected) )
+	{
+		debugf( NAME_Warning, TEXT("Reference to %s dropped: no %s"), Object->GetFullName(), Expected->GetName() );
+		Object = NULL;
+	}
+	unguardSlow;
+}
 void UObject::SafeLoadError( DWORD LoadFlags, const TCHAR* Error, const TCHAR* Fmt, ... )
 {
 	// Variable arguments setup.
@@ -2018,7 +2030,7 @@ void UObject::SafeLoadError( DWORD LoadFlags, const TCHAR* Error, const TCHAR* F
 	// As v436 does, -STRICT makes every load failure critical.
 	if( GIsStrict )
 		LoadFlags = LOAD_NoFail;
-	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TempStr );
+	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TEXT("%s"), TempStr );
 #ifndef __EMSCRIPTEN__
 	if(   LoadFlags & LOAD_Throw   ) appThrowf( TEXT("%s"), Error   );
 #else
@@ -2191,7 +2203,7 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	if( (SystemIni||UserIni) && appStrlen(InName)<1024 && appStrchr(InName,'.') )
 	{
 		// Get .ini key and section.
-		TCHAR Section[256];
+		TCHAR Section[1024];
 		appStrcpy( Section, InName+4 );
 		TCHAR* Key = Section;
 		while( appStrchr(Key,'.') )
@@ -2213,9 +2225,11 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	// Handle specified packages.
 	while( appStrchr(InName,'.') )
 	{
-		TCHAR PartialName[256];
-		appStrcpy( PartialName, InName );
-		*appStrchr( PartialName, '.' ) = 0;
+		TCHAR PartialName[NAME_SIZE];
+		INT Length = appStrchr(InName,'.') - InName;
+		if( Length>=NAME_SIZE )
+			return 0;
+		appStrncpy( PartialName, InName, Length+1 );
 		if( Create )
 		{
 			InPackage = CreatePackage( InPackage, PartialName );
@@ -2311,13 +2325,13 @@ UClass* UObject::StaticLoadClass( UClass* BaseClass, UObject* InOuter, const TCH
 	{
 		UClass* Class = LoadObject<UClass>( InOuter, InName, Filename, LoadFlags | LOAD_Throw, Sandbox );
 		if( Class && !Class->IsChildOf(BaseClass) )
-			appThrowf( LocalizeError("LoadClassMismatch"), Class->GetFullName(), BaseClass->GetFullName() );
+			appThrowf( LocalizeError("LoadClassMismatch"), Class->GetFullName(), BaseClass->GetOuter()->GetName(), BaseClass->GetName() );
 		return Class;
 	}
 	catch( const TCHAR* Error )
 	{
 		// Failed.
-		SafeLoadError( LoadFlags, Error, Error );
+		SafeLoadError( LoadFlags, Error, TEXT("%s"), Error );
 		return NULL;
 	}
 	unguard;
@@ -2441,7 +2455,7 @@ void UObject::EndLoad()
 		catch( const TCHAR* Error )
 		{
 			// Any errors here are fatal.
-			appErrorf( Error );
+			appErrorf( TEXT("%s"), Error );
 		}
 	}
 	unguard;

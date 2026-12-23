@@ -168,6 +168,8 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	// As v436 does, EXIT and QUIT are handled by UGameEngine::Exec.
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
+		const FString Parms = appRelaunchParms( Cmd );
+		Cmd = *Parms;
 		debugf( TEXT("Relaunch: %s"), Cmd );
 		GConfig->Flush( 0 );
 #if UNICODE

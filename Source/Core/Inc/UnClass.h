@@ -119,6 +119,7 @@ class CORE_API UField : public UObject
 	// UField interface.
 	virtual void AddCppProperty( UProperty* Property );
 	virtual UBOOL MergeBools();
+	void CheckSuper( UField*& Super );
 	virtual void Bind();
 	virtual UClass* GetOwnerClass();
 	virtual INT GetPropertiesSize();

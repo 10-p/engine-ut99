@@ -74,21 +74,22 @@ public:
 		// Support code for making a directory tree.
 		guard(FFileManagerGeneric::MakeDirectory);
 		check(Tree);
-		INT SlashCount=0, CreateCount=0;
-		for( TCHAR Full[256]=TEXT(""), *Ptr=Full; ; *Ptr++=*Path++ )
+		INT     CreateCount=0;
+		FString Full;
+		for( ; ; Path++ )
 		{
-			if( *Path==PATH_SEPARATOR[0] || *Path==0 )
+			// Each part of the path in turn, the first one of a relative path too.
+			const UBOOL Separator = *Path=='/' || *Path=='\\';
+			if( (Separator || *Path==0) && Full.Len() && Full.Right(1)!=PATH_SEPARATOR && !IsDrive(*Full) )
 			{
-				if( SlashCount++>0 && !IsDrive(Full) )
-				{
-					*Ptr = 0;
-					if( !MakeDirectory( Full, 0 ) )
-						return 0;
-					CreateCount++;
-				}
+				if( !MakeDirectory( *Full, 0 ) )
+					return 0;
+				CreateCount++;
 			}
 			if( *Path==0 )
 				break;
+			TCHAR Ch[2] = { Separator ? PATH_SEPARATOR[0] : *Path, 0 };
+			Full += Ch;
 		}
 		return CreateCount!=0;
 		unguard;

@@ -190,7 +190,7 @@ void AUdpLink::execSendBinary( FFrame& Stack, RESULT_DECL )
 		Addr.sin_family      = AF_INET;
 		Addr.sin_port        = htons(IpAddr.Port);
 		Addr.sin_addr.s_addr = htonl(IpAddr.Addr);
-		if( sendto( Socket, (char*)B, Count, 0, (sockaddr*)&Addr, sizeof(Addr) )==0 )
+		if( sendto( Socket, (char*)B, Clamp<INT>(Count,0,255), 0, (sockaddr*)&Addr, sizeof(Addr) )==0 )
 		{
 			Stack.Logf( TEXT("SendBinary: sendto failed") );
 			*(DWORD*)Result = 1;
@@ -305,11 +305,12 @@ void AUdpLink::execReadText( FFrame& Stack, RESULT_DECL )
 		BYTE Buffer[MAXRECVDATASIZE];
 		sockaddr_in FromAddr;
 		socklen_t FromSize = sizeof(FromAddr);
-		INT BytesReceived = recvfrom( (SOCKET)Socket, (char*)Buffer, sizeof(Buffer), 0, (sockaddr*)&FromAddr, &FromSize );
+		INT BytesReceived = recvfrom( (SOCKET)Socket, (char*)Buffer, sizeof(Buffer)-1, 0, (sockaddr*)&FromAddr, &FromSize );
 		if( BytesReceived != SOCKET_ERROR )
 		{
 			Addr->Addr = ntohl( FromAddr.sin_addr.s_addr );
 			Addr->Port = ntohs( FromAddr.sin_port );
+			Buffer[BytesReceived] = 0;
 			*Str = appFromAnsi((ANSICHAR*)Buffer);
 			*(DWORD*)Result = BytesReceived;
 		}
@@ -341,7 +342,7 @@ void AUdpLink::execReadBinary( FFrame& Stack, RESULT_DECL )
 	{
 		sockaddr_in FromAddr;
 		socklen_t FromSize = sizeof(FromAddr);
-		INT BytesReceived = recvfrom( (SOCKET) Socket, (char*)B, Min<INT>(Count,255), 0, (sockaddr*)&FromAddr, &FromSize );
+		INT BytesReceived = recvfrom( (SOCKET) Socket, (char*)B, Clamp<INT>(Count,0,255), 0, (sockaddr*)&FromAddr, &FromSize );
 		if( BytesReceived != SOCKET_ERROR )
 		{
 			Addr->Addr = ntohl( FromAddr.sin_addr.s_addr );

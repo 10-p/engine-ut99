@@ -256,6 +256,13 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 				break;
 			}
 		}
+		if( NumInRec>=RELIABLE_BUFFER )
+		{
+			// The other side sends no more than this before it waits: it does not follow the protocol.
+			debugf( NAME_DevNet, TEXT("Channel %i has too many waiting bunches"), ChIndex );
+			Connection->State = USOCK_Closed;
+			return;
+		}
 		FInBunch* New = new(TEXT("FInBunch"))FInBunch(Bunch);
 		New->Next     = *InPtr;
 		*InPtr        = New;
@@ -604,9 +611,10 @@ void UActorChannel::Destroy()
 	guard(DestroyChannelActor);
 	if( Connection->Driver->ServerConnection )
 	{
+		// A channel that was refused while the level was not there yet has none.
 		check(!Actor || Actor->IsValid());
-		check(Level);
-		check(Level->IsValid());
+		check(!Actor || Level);
+		check(!Level || Level->IsValid());
 		check(Connection);
 		check(Connection->IsValid());
 		check(Connection->Driver);
@@ -788,6 +796,13 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			BYTE Element=0;
 			if( It->ArrayDim != 1 )
 				Bunch << Element;
+			if( Element>=It->ArrayDim )
+			{
+				// No such element: nothing after it in this bunch can be trusted.
+				debugf( NAME_DevNet, TEXT("Received %s[%i] of %i"), It->GetName(), Element, It->ArrayDim );
+				FieldCache = NULL;
+				break;
+			}
 
 			// Pointer to destiation.
 			BYTE* DestActor  = (BYTE*)Actor;

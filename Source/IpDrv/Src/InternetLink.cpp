@@ -225,10 +225,9 @@ void AInternetLink::execValidate( FFrame& Stack, RESULT_DECL )
 	BYTE EncryptedString[ValidateSize];
 	BYTE EncodedString[(ValidateSize * 4) / 3 + 1];
 
-	BYTE* Pos = EncryptedString;
-	const TCHAR* Tmp = *ValidationString;
-	while( *Tmp )
-		*Pos++ = *Tmp++;
+	// The string is what a stranger sent to the query port: it can have any length.
+	for( INT i=0; i<ValidateSize; i++ )
+		EncryptedString[i] = i<ValidationString.Len() ? (BYTE)(*ValidationString)[i] : 0;
 
 	gs_encrypt( EncryptedString, ValidateSize, SecretKey );
 	gs_encode( EncryptedString, ValidateSize, EncodedString );

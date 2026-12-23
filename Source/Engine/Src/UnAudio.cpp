@@ -184,6 +184,27 @@ IMPLEMENT_CLASS(USound);
 -----------------------------------------------------------------------------*/
 
 //
+// Find a part of a wave file. Size gets how much of it is really there, whatever the file says. NULL if there is none.
+//
+static BYTE* FindWaveChunk( TArray<BYTE>& WavData, DWORD Id, INT& Size )
+{
+	guard(FindWaveChunk);
+	for( INT Pos=sizeof(FRiffWaveHeader); Pos<=WavData.Num()-8; )
+	{
+		const FRiffChunkOld* Chunk = (FRiffChunkOld*)&WavData(Pos);
+		const INT            Left  = WavData.Num()-Pos-8;
+		Size = Chunk->ChunkLen>(DWORD)Left ? Left : Chunk->ChunkLen;
+		if( Chunk->ChunkID==Id )
+			return Size>0 ? &WavData(Pos+8) : NULL;
+		if( Size>=Left )
+			break;
+		Pos += 8 + ((Size+1) & ~1);
+	}
+	return NULL;
+	unguard;
+}
+
+//
 //	Figure out the WAVE file layout.
 //
 UBOOL FWaveModInfo::ReadWaveInfo( TArray<BYTE>& WavData )
@@ -291,72 +312,43 @@ UBOOL FWaveModInfo::ReadWaveInfo( TArray<BYTE>& WavData )
 	unguard;
 #else
 	guard(FWaveModInfo::ReadWaveInfo);
-	FFormatChunk* FmtChunk;
-	FRiffWaveHeader* RiffHdr = (FRiffWaveHeader*)&WavData(0);
-	WaveDataEnd = &WavData(0) + WavData.Num();	
-	
-	// Verify we've got a real 'WAVE' header.
-	if( RiffHdr->wID != ( mmioFOURCC('W','A','V','E') )  )
+	if( WavData.Num() < (INT)sizeof(FRiffWaveHeader) )
 		return 0;
+	BYTE* WaveStart = &WavData(0);
+	WaveDataEnd     = WaveStart + WavData.Num();
 
+	// Verify we've got a real 'WAVE' header.
+	FRiffWaveHeader* RiffHdr = (FRiffWaveHeader*)WaveStart;
+	if( RiffHdr->wID != mmioFOURCC('W','A','V','E') )
+		return 0;
 	pMasterSize = &RiffHdr->ChunkLen;
 
-	FRiffChunkOld* RiffChunk = (FRiffChunkOld*)&WavData(3*4);
-	// Look for the 'fmt ' chunk.
-	while( ( ((BYTE*)RiffChunk + 8) < WaveDataEnd)  && ( RiffChunk->ChunkID != mmioFOURCC('f','m','t',' ') ) )
-	{
-		// Go to next chunk.
-		RiffChunk = (FRiffChunkOld*) ( (BYTE*)RiffChunk + Pad16Bit(RiffChunk->ChunkLen) + 8); 
-	}
-	// Chunk found ?
-	if( RiffChunk->ChunkID != mmioFOURCC('f','m','t',' ') )
+	// The format and the samples have to be there.
+	INT Size;
+	FFormatChunk* FmtChunk = (FFormatChunk*)FindWaveChunk( WavData, mmioFOURCC('f','m','t',' '), Size );
+	if( !FmtChunk || Size < (INT)STRUCT_OFFSET(FFormatChunk,cbSize) )	// Plain files end before that.
 		return 0;
-
-	FmtChunk = (FFormatChunk*)((BYTE*)RiffChunk + 8);
-	pBitsPerSample  = &FmtChunk->wBitsPerSample;
-	pSamplesPerSec  = &FmtChunk->nSamplesPerSec;
-	pAvgBytesPerSec = &FmtChunk->nAvgBytesPerSec;
-	pBlockAlign		= &FmtChunk->nBlockAlign;
-	pChannels       = &FmtChunk->nChannels;
-
-	// re-initalize the RiffChunk pointer
-	RiffChunk = (FRiffChunkOld*)&WavData(3*4);
-	// Look for the 'data' chunk.
-	while( ( ((BYTE*)RiffChunk + 8) < WaveDataEnd) && ( RiffChunk->ChunkID != mmioFOURCC('d','a','t','a') ) )
-	{
-		// Go to next chunk.
-		RiffChunk = (FRiffChunkOld*) ( (BYTE*)RiffChunk + Pad16Bit(RiffChunk->ChunkLen) + 8); 
-	} 
-	// Chunk found ?
-	if( RiffChunk->ChunkID != mmioFOURCC('d','a','t','a') )
-		return 0;
-
-	SampleDataStart = (BYTE*)RiffChunk + 8;
-	pWaveDataSize   = &RiffChunk->ChunkLen;
-	SampleDataSize  =  RiffChunk->ChunkLen;
+	pBitsPerSample   = &FmtChunk->wBitsPerSample;
+	pSamplesPerSec   = &FmtChunk->nSamplesPerSec;
+	pAvgBytesPerSec  = &FmtChunk->nAvgBytesPerSec;
+	pBlockAlign      = &FmtChunk->nBlockAlign;
+	pChannels        = &FmtChunk->nChannels;
 	OldBitsPerSample = FmtChunk->wBitsPerSample;
-	SampleDataEnd   =  SampleDataStart+SampleDataSize;
+	SampleDataStart  = FindWaveChunk( WavData, mmioFOURCC('d','a','t','a'), Size );
+	if( !SampleDataStart )
+		return 0;
+	pWaveDataSize    = &((FRiffChunkOld*)(SampleDataStart-8))->ChunkLen;
+	SampleDataSize   = Size;
+	SampleDataEnd    = SampleDataStart + SampleDataSize;
+	NewDataSize      = SampleDataSize;
 
-	NewDataSize	= SampleDataSize;
-
-	// Re-initalize the RiffChunk pointer
-	RiffChunk = (FRiffChunkOld*)&WavData(3*4);
-	// Look for a 'smpl' chunk.
-	while( ( (((BYTE*)RiffChunk) + 8) < WaveDataEnd) && ( RiffChunk->ChunkID != mmioFOURCC('s','m','p','l') ) )
+	// Find the first sample-loop structure, and the total number of them. This chunk is optional.
+	FSampleChunk* pSampleChunk = (FSampleChunk*)FindWaveChunk( WavData, mmioFOURCC('s','m','p','l'), Size );
+	if( pSampleChunk && Size >= (INT)sizeof(FSampleChunk) )
 	{
-		// Go to next chunk.
-		RiffChunk = (FRiffChunkOld*) ( (BYTE*)RiffChunk + Pad16Bit(RiffChunk->ChunkLen) + 8); 
-	} 
-
-	// Chunk found ? smpl chunk is optional.
-	// Find the first sample-loop structure, and the total number of them.
-
-	if( (BYTE*)RiffChunk+4<WaveDataEnd && RiffChunk->ChunkID == mmioFOURCC('s','m','p','l') )
-	{
-		FSampleChunk* pSampleChunk =  (FSampleChunk*)( (BYTE*)RiffChunk + 8);
-		SampleLoopsNum  = pSampleChunk->cSampleLoops; // Number of tSampleLoop structures.
 		// First tSampleLoop structure starts right after the tSampleChunk.
-		pSampleLoop = (FSampleLoop*) ((BYTE*)pSampleChunk + sizeof(FSampleChunk)); 
+		SampleLoopsNum = Clamp<INT>( pSampleChunk->cSampleLoops, 0, (Size-sizeof(FSampleChunk))/sizeof(FSampleLoop) );
+		pSampleLoop    = (FSampleLoop*)( (BYTE*)pSampleChunk + sizeof(FSampleChunk) );
 	}
 
 	return 1;

@@ -60,6 +60,9 @@ public:
 	{
 		return INDEX_NONE;
 	}
+	// The number of elements that the data says follow. More than the rest of the archive holds, at a byte each, or than fit
+	// into memory at ElementSize each, is damage: none are read then.
+	INT CheckedCount( SQWORD Count, INT ElementSize );
 	virtual UBOOL AtEnd()
 	{
 		INT Pos = Tell();

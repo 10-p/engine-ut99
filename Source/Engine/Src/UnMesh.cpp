@@ -37,8 +37,6 @@ void UMesh::Serialize( FArchive& Ar )
 	// Serialize this.
 	Ar << Verts;
 	Ar << Tris;
-	if( Tris.Num() )
-		check(Tris(0).iVertex[0]<Verts.Num());
 	Ar << AnimSeqs;
 	Ar << Connects << BoundingBox << BoundingSphere << VertLinks << Textures;
 	Ar << BoundingBoxes << BoundingSpheres;
@@ -50,7 +48,79 @@ void UMesh::Serialize( FArchive& Ar )
 		{FLOAT F; Ar << F;}
 	if( Ar.Ver()>=66 )
 		Ar << TextureLOD;
+	if( Ar.IsLoading() )
+		CheckLoaded();
 
+	unguardobj;
+}
+
+//
+// The counts of a mesh come from a file, and what draws it relies on them.
+//
+void UMesh::CheckLoaded()
+{
+	guard(UMesh::CheckLoaded);
+	if( FrameVerts<0 || FrameVerts>MAX_FRAME_VERTS || AnimFrames<0 || AnimFrames>MAXINT/16/Max(FrameVerts,1) )
+	{
+		debugf( NAME_Warning, TEXT("%s has %i frames of %i vertices, which is not possible"), GetFullName(), AnimFrames, FrameVerts );
+		FrameVerts = Clamp<INT>( FrameVerts, 0, MAX_FRAME_VERTS );
+		AnimFrames = Clamp<INT>( AnimFrames, 0, 1 );
+	}
+	if( Textures.Num()>MAX_MESH_TEXTURES )
+	{
+		debugf( NAME_Warning, TEXT("%s has %i textures, the limit is %i"), GetFullName(), Textures.Num(), (INT)MAX_MESH_TEXTURES );
+		Textures.Remove( MAX_MESH_TEXTURES, Textures.Num()-MAX_MESH_TEXTURES );
+	}
+	for( INT i=0; i<AnimSeqs.Num(); i++ )
+		if( AnimSeqs(i).NumFrames<1 )
+		{
+			// Frames are divided by the length of the sequence.
+			debugf( NAME_Warning, TEXT("%s has %i frames in the sequence %s"), GetFullName(), AnimSeqs(i).NumFrames, *AnimSeqs(i).Name );
+			AnimSeqs(i).NumFrames = 1;
+		}
+	unguardobj;
+}
+
+//
+// The first vertex of a frame. Sequences can go on after the last frame, which stays then.
+//
+INT UMesh::GetFrameOffset( INT Frame ) const
+{
+	return Clamp( Frame, 0, Max(AnimFrames,1)-1 )*FrameVerts;
+}
+
+//
+// Make sure that the frames and the triangles are loaded, and that there is what the counts say.
+//
+void UMesh::LoadFrames()
+{
+	guard(UMesh::LoadFrames);
+	const UBOOL First = !Verts.Num();
+	Verts.Load();
+	Tris .Load();
+	const INT Missing = FrameVerts*Max(AnimFrames,1) - Verts.Num();
+	if( Missing>0 )
+	{
+		debugf( NAME_Warning, TEXT("%s lacks %i of its vertices"), GetFullName(), Missing );
+		Verts.AddZeroed( Missing );
+	}
+	if( First )
+	{
+		INT Bad=0;
+		for( INT i=Tris.Num()-1; i>=0; i-- )
+			if( Tris(i).iVertex[0]>=FrameVerts || Tris(i).iVertex[1]>=FrameVerts || Tris(i).iVertex[2]>=FrameVerts )
+			{
+				Tris.Remove( i );
+				Bad++;
+			}
+			else if( Tris(i).TextureIndex<0 || Tris(i).TextureIndex>=MAX_MESH_TEXTURES )
+			{
+				Tris(i).TextureIndex = 0;
+				Bad++;
+			}
+		if( Bad )
+			debugf( NAME_Warning, TEXT("%s has %i triangle(s) with vertices or textures that are not there"), GetFullName(), Bad );
+	}
 	unguardobj;
 }
 void UMesh::SetScale( FVector NewScale )
@@ -74,13 +144,13 @@ FBox UMesh::GetRenderBoundingBox( const AActor* Owner, UBOOL Exact )
 	// Get frame indices.
 	INT iFrame1 = 0, iFrame2 = 0;
 	const FMeshAnimSeq *Seq = GetAnimSeq( Owner->AnimSequence );
-	if( Seq && Owner->AnimFrame>=0.0 )
+	if( Seq && Owner->AnimFrame>=0.0 && BoundingBoxes.Num() )
 	{
 		// Animating, so use bound enclosing two frames' bounds.
 		INT iFrame = appFloor((Owner->AnimFrame+1.0) * Seq->NumFrames);
 		iFrame1    = Seq->StartFrame + ((iFrame + 0) % Seq->NumFrames);
 		iFrame2    = Seq->StartFrame + ((iFrame + 1) % Seq->NumFrames);
-		Bound      = BoundingBoxes(iFrame1) + BoundingBoxes(iFrame2);
+		Bound      = BoundingBoxes(Clamp(iFrame1,0,BoundingBoxes.Num()-1)) + BoundingBoxes(Clamp(iFrame2,0,BoundingBoxes.Num()-1));
 	}
 	else
 	{
@@ -446,8 +516,8 @@ inline void UMesh::AMD3DGetFrame
 			FLOAT Frame   = ::Max(Owner->AnimFrame,0.f) * Seq->NumFrames;
 			INT iFrame    = appFloor(Frame);
 			Alpha         = Frame - iFrame;
-			iFrameOffset1 = (Seq->StartFrame + ((iFrame + 0) % Seq->NumFrames)) * FrameVerts;
-			iFrameOffset2 = (Seq->StartFrame + ((iFrame + 1) % Seq->NumFrames)) * FrameVerts;
+			iFrameOffset1 = GetFrameOffset( Seq->StartFrame + ((iFrame + 0) % Seq->NumFrames) );
+			iFrameOffset2 = GetFrameOffset( Seq->StartFrame + ((iFrame + 1) % Seq->NumFrames) );
 		}
 
 		// Interpolate two frames.
@@ -470,7 +540,7 @@ inline void UMesh::AMD3DGetFrame
 	{
 		// Compute tweening numbers.
 		FLOAT StartFrame = Seq ? (-1.0 / Seq->NumFrames) : 0.0;
-		INT iFrameOffset = Seq ? Seq->StartFrame * FrameVerts : 0;
+		INT iFrameOffset = Seq ? GetFrameOffset( Seq->StartFrame ) : 0;
 		FLOAT Alpha = 1.0 - Owner->AnimFrame / CachedFrame;
 		if( CachedSeq!=Owner->AnimSequence || Alpha<0.0 || Alpha>1.0)
 		{
@@ -523,8 +593,7 @@ void UMesh::GetFrame
 	guard(UMesh::GetFrame);
 
 	// Make sure lazy-loadable arrays are ready.
-	Verts.Load();
-	Tris.Load();
+	LoadFrames();
 	Connects.Load();
 	VertLinks.Load();
 
@@ -587,8 +656,8 @@ void UMesh::GetFrame
 			FLOAT Frame   = ::Max(AnimOwner->AnimFrame,0.f) * Seq->NumFrames;
 			INT iFrame    = appFloor(Frame);
 			Alpha         = Frame - iFrame;
-			iFrameOffset1 = (Seq->StartFrame + ((iFrame + 0) % Seq->NumFrames)) * FrameVerts;
-			iFrameOffset2 = (Seq->StartFrame + ((iFrame + 1) % Seq->NumFrames)) * FrameVerts;
+			iFrameOffset1 = GetFrameOffset( Seq->StartFrame + ((iFrame + 0) % Seq->NumFrames) );
+			iFrameOffset2 = GetFrameOffset( Seq->StartFrame + ((iFrame + 1) % Seq->NumFrames) );
 		}
 
 		// Interpolate two frames.
@@ -607,7 +676,7 @@ void UMesh::GetFrame
 	{
 		// Compute tweening numbers.
 		FLOAT StartFrame = Seq ? (-1.0 / Seq->NumFrames) : 0.0;
-		INT iFrameOffset = Seq ? Seq->StartFrame * FrameVerts : 0;
+		INT iFrameOffset = Seq ? GetFrameOffset( Seq->StartFrame ) : 0;
 		FLOAT Alpha = 1.0 - AnimOwner->AnimFrame / CachedFrame;
 		if( CachedSeq!=AnimOwner->AnimSequence || Alpha<0.0 || Alpha>1.0)
 		{
