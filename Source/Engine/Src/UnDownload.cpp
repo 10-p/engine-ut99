@@ -103,7 +103,7 @@ void UDownload::ReceiveData( BYTE* Data, INT Count )
 void UDownload::DownloadError( const TCHAR* InError )
 {
 	guard(UDownload::DownloadError);
-	appStrcpy( Error, InError );
+	appStrncpy( Error, InError, ARRAY_COUNT(Error) );
 	unguard;
 }
 void UDownload::DownloadDone()
@@ -147,7 +147,7 @@ void UDownload::DownloadDone()
 		}
 		else
 		{
-			INT Signature;
+			INT Signature=0;
 			*CFileAr << Signature;
 			if( Signature!=1234 && Signature!=5678 )
 			{
@@ -166,7 +166,8 @@ void UDownload::DownloadDone()
 				if( Signature==5678 )
 					Codec.AddCodec(new FCodecRLE);
 				Codec.AddCodec(new FCodecHuffman);
-				Codec.Decode( *CFileAr, *UFileAr );
+				if( !Codec.Decode( *CFileAr, *UFileAr ) )
+					DownloadError( LocalizeError("NetSize") );
 			}
 		}
 		if( CFileAr )

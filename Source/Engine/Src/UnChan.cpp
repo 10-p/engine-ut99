@@ -256,11 +256,17 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 				break;
 			}
 		}
+		if( NumInRec>=RELIABLE_BUFFER )
+		{
+			// More bunches wait than a peer can have in flight.
+			debugf( NAME_DevNet, TEXT("Channel %i has too many bunches out of order; closing the connection"), ChIndex );
+			Connection->State = USOCK_Closed;
+			return;
+		}
 		FInBunch* New = new(TEXT("FInBunch"))FInBunch(Bunch);
 		New->Next     = *InPtr;
 		*InPtr        = New;
 		NumInRec++;
-		check(NumInRec<=RELIABLE_BUFFER);
 		AssertInSequenced();
 		unguard;
 	}
@@ -486,6 +492,8 @@ void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 		if( Bunch.IsError() )
 			break;
 		Connection->Driver->Notify->NotifyReceivedText( Connection, *Text );
+		if( Connection->State==USOCK_Closed )
+			break;
 	}
 	unguard;
 }
@@ -605,8 +613,8 @@ void UActorChannel::Destroy()
 	if( Connection->Driver->ServerConnection )
 	{
 		check(!Actor || Actor->IsValid());
-		check(Level);
-		check(Level->IsValid());
+		check(!Actor || Level);	// A channel refused while the level is still pending has neither.
+		check(!Level || Level->IsValid());
 		check(Connection);
 		check(Connection->IsValid());
 		check(Connection->Driver);
@@ -718,6 +726,13 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		UObject* Object;
 		Bunch << Object;
 		AActor* InActor = Cast<AActor>( Object );
+		if( InActor && ((!InActor->bStatic && !InActor->bNoDelete) || InActor->GetLevel()!=Level) )
+		{
+			// A server names only the level's own lasting actors; others it describes by their class.
+			GWarn->Logf(TEXT("Received invalid actor %s"),InActor->GetFullName());
+			Broken = 1;
+			return;
+		}
 		if( InActor==NULL )
 		{
 			// Transient actor.
@@ -788,6 +803,14 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			BYTE Element=0;
 			if( It->ArrayDim != 1 )
 				Bunch << Element;
+			if( Element >= It->ArrayDim )
+			{
+				// The property has no such element: a bad actor bunch.
+				debugf( NAME_DevNet, TEXT("Received element %i of %s[%i] in %s"), Element, It->GetName(), It->ArrayDim, Actor->GetFullName() );
+				Broken     = 1;
+				FieldCache = NULL;
+				break;
+			}
 
 			// Pointer to destiation.
 			BYTE* DestActor  = (BYTE*)Actor;
@@ -847,15 +870,24 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		}
 		unguard;
 
-		// Process important changed properties.
+		// An owner chain that comes back to the actor would never end.
+		for( AActor* Top=Actor->Owner; Top; Top=Top->Owner )
+			if( Top==Actor )
+				{Actor->Owner = NULL; break;}
+
+		// Process important changed properties. The script this runs may destroy the actor.
 		Actor->PostNetReceive();
+		if( !Actor )
+			return;
 
 		// As v436 does, an actor this channel spawned gets PostNetBeginPlay once, after its first
 		// batch of replicated properties has arrived.
 		if( bJustSpawned )
 		{
-			Actor->eventPostNetBeginPlay();
 			bJustSpawned = 0;
+			Actor->eventPostNetBeginPlay();
+			if( !Actor )
+				return;
 		}
 
 		// Handle function calls.
@@ -908,6 +940,10 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				if( Destruct->Offset < Function->ParmsSize )
 					Destruct->DestroyValue( Parms + Destruct->Offset );}
 			Mark.Pop();
+
+			// The call may have destroyed the actor, which took it from this channel.
+			if( !Actor )
+				return;
 
 			// Next.
 			RepIndex   = Bunch.ReadInt( ClassCache->GetMaxIndex() );
@@ -1203,8 +1239,9 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 	check(!Closing);
 	if( OpenedLocally )
 	{
-		// Receiving a file sent from the other side: hand it to the download manager.
-		Download->ReceiveData( Bunch.GetData(), Bunch.GetNumBytes() );
+		// Receiving a file sent from the other side: hand it to the download manager, unless that is gone.
+		if( Download )
+			Download->ReceiveData( Bunch.GetData(), Bunch.GetNumBytes() );
 		return;
 	}
 	else if( Connection->Driver->AllowDownloads )
@@ -1217,8 +1254,16 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			if( !Bunch.IsError() && appStricmp(*Cmd,TEXT("SKIP"))==0 )
 			{
 				debugf( TEXT("User skipped download of '%s'"), SrcFilename );
-				Connection->PackageMap->List.Remove( PackageIndex );
-				return;
+				// The package leaves the map of a player who has not joined; a joined player's map is in use.
+				TArray<FPackageInfo>& List = Connection->PackageMap->List;
+				if( !Connection->Actor )
+					for( INT i=0; i<List.Num(); i++ )
+						if( List(i).URL==SrcFilename )
+							{List.Remove( i ); break;}
+				delete SendFileAr;
+				SendFileAr = NULL;
+				if( Bunch.bClose )
+					return;
 			}
 		}
 		else
@@ -1256,7 +1301,13 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 		}
 	}
 
-	// Illegal request; refuse it by closing the channel.
+	// Illegal request, or one more on a channel that serves one; stop any transfer and refuse it by closing the
+	// channel.
+	if( SendFileAr )
+	{
+		delete SendFileAr;
+		SendFileAr = NULL;
+	}
 	debugf( NAME_DevNet, LocalizeError("NetInvalid") );
 	FOutBunch RefuseBunch( this, 1 );
 	SendBunch( &RefuseBunch, 0 );
@@ -1274,7 +1325,7 @@ void UFileChannel::Tick()
 	while( !OpenedLocally && SendFileAr && IsNetReady(LanPlay) && (Size=MaxSendBytes())!=0 )
 	{
 		// Sending.
-		INT Remaining = Connection->PackageMap->List(PackageIndex).FileSize-SentData;
+		INT Remaining = SendFileAr->TotalSize()-SentData;
 		FOutBunch Bunch( this, Size>=Remaining );
 		Size = Min( Size, Remaining );
 		BYTE* Buffer = (BYTE*)appAlloca( Size );
@@ -1323,14 +1374,14 @@ void UFileChannel::Destroy()
 FString UFileChannel::Describe()
 {
 	guard(UFileChannel::Describe);
-	FPackageInfo& Info = Connection->PackageMap->List( PackageIndex );
+	TArray<FPackageInfo>& List = Connection->PackageMap->List;
 	return FString::Printf
 	(
 		TEXT("File='%s', %s=%i/%i "),
 		OpenedLocally ? (Download ? Download->TempFilename : TEXT("")) : SrcFilename,
 		OpenedLocally ? TEXT("Received") : TEXT("Sent"),
 		OpenedLocally ? (Download ? Download->Transfered : 0) : SentData,
-		Info.FileSize
+		List.IsValidIndex(PackageIndex) ? List(PackageIndex).FileSize : 0
 	) + UChannel::Describe();
 	unguard;
 }

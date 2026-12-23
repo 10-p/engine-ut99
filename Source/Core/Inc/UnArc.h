@@ -83,6 +83,24 @@ public:
 	{
 		return ArIsError;
 	}
+	void SetError()
+	{
+		ArIsError = 1;
+	}
+
+	// The element count an array or a string being loaded may have. An element takes a byte or more, so a count over
+	// the bytes left in the file, over MAX_NET_COUNT from the network, or over Max is bad data and reads as none.
+	enum {MAX_NET_COUNT=10000};
+	INT ValidCount( INT Count, INT Max=0x7fffffff )
+	{
+		INT Size = TotalSize();
+		if( Count<0 || Count>Max || (IsNet() && Count>MAX_NET_COUNT) || (Size!=INDEX_NONE && Count>Size-Tell()) )
+		{
+			SetError();
+			return 0;
+		}
+		return Count;
+	}
 
 	// Hardcoded datatype routines that may not be overridden.
 	FArchive& ByteOrderSerialize( void* V, INT Length )

@@ -55,7 +55,7 @@ void UGameEngine::UpdateConnectingMessage()
 			if( GPendingLevel->DemoRecDriver )
 			{
 				appSprintf( Msg1, TEXT("") );
-				appSprintf( Msg2, *GPendingLevel->URL.Map );
+				appSprintf( Msg2, TEXT("%s"), *GPendingLevel->URL.Map );
 			}
 			else
 			{
@@ -443,7 +443,8 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	else if( ParseCommand( &Str, TEXT("GSPYLITE") ) )
 	{
 		FString Error;
-		appLaunchURL( TEXT("GSpyLite.exe"), TEXT(""), &Error );
+		if( !appServerScript() )
+			appLaunchURL( TEXT("GSpyLite.exe"), TEXT(""), &Error );
 		return 1;
 	}
 	else if( ParseCommand( &Str, TEXT("OBJCLEAN") ) )
@@ -657,6 +658,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		}
 		NotifyLevelChange();
 		GLevel = GEntry;
+		GIsRemoteClient = 0;
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
 		check(Client && Client->Viewports.Num());
 		MatchViewportsToActors( Client, GLevel, URL );
@@ -679,7 +681,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		{
 			TCHAR Filename[256], SavedPortal[256];
 			appSprintf( Filename, TEXT("%s") PATH_SEPARATOR TEXT("Game%i.usa"), *GSys->SavePath, GLevel->GetLevelInfo()->HubStackLevel-1 );
-			appStrcpy( SavedPortal, *URL.Portal );
+			appStrncpy( SavedPortal, *URL.Portal, ARRAY_COUNT(SavedPortal) );
 			// As in the load branch below, the "../Save/GameN.usa" path must not be parsed as URL text: carry the
 			// base's options with TRAVEL_Partial (which drops the "pop"/push/peer ops), then set the path on Map.
 			FURL PopURL( &URL, TEXT(""), TRAVEL_Partial );
@@ -769,7 +771,10 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// External URL.
 		guard(ExternalURL);
-		appLaunchURL( *URL.String(), TEXT(""), &Error );
+		if( !appServerScript() || URL.Protocol==TEXT("http") || URL.Protocol==TEXT("https") )
+			appLaunchURL( *URL.String(), TEXT(""), &Error );
+		else
+			Error = FString::Printf( LocalizeError("InvalidUrl"), *URL.String() );
 		unguard;
 		return 0;
 	}
@@ -1023,6 +1028,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Handle pending level.
 	guard(ActivatePending);
+	GIsRemoteClient = Pending && Pending->NetDriver;
 	if( Pending )
 	{
 		check(Pending==GPendingLevel);
@@ -1119,8 +1125,8 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	guard(InitGameInfo);
 	for( INT i=0; i<URL.Op.Num(); i++ )
 	{
-		appStrcat( Options, TEXT("?") );
-		appStrcat( Options, *URL.Op(i) );
+		appStrncat( Options, TEXT("?"), ARRAY_COUNT(Options) );
+		appStrncat( Options, *URL.Op(i), ARRAY_COUNT(Options) );
 		Parse( *URL.Op(i), TEXT("GAME="), GameClassName, ARRAY_COUNT(GameClassName) );
 	}
 	if( GLevel->IsServer() && !Info->Game )
@@ -1583,10 +1589,10 @@ void ExportTravel( FOutputDevice& Out, AActor* Actor )
 	{
 		for( INT Index=0; Index<It->ArrayDim; Index++ )
 		{
-			TCHAR Value[1024];
+			FString Value;
 			if
 			(	(It->PropertyFlags & CPF_Travel)
-			&&	It->ExportText( Index, Value, (BYTE*)Actor, &Actor->GetClass()->Defaults(0), 0 ) )
+			&&	It->ExportTextString( Index, Value, (BYTE*)Actor, &Actor->GetClass()->Defaults(0), 0 ) )
 			{
 				Out.Log( It->GetName() );
 				if( It->ArrayDim!=1 )
@@ -1598,7 +1604,7 @@ void ExportTravel( FOutputDevice& Out, AActor* Actor )
 					UObject* Obj = *(UObject**)( (BYTE*)Actor + It->Offset + Index*It->ElementSize );
 					Out.Logf( TEXT("%s\r\n"), Obj ? Obj->GetName() : TEXT("None") );
 				}
-				Out.Logf( TEXT("%s\r\n"), Value );
+				Out.Logf( TEXT("%s\r\n"), *Value );
 			}
 		}
 	}

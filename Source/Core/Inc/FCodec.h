@@ -81,9 +81,14 @@ public:
 		while( !In.AtEnd() )
 		{
 			INT First, Last;
+			if( In.TotalSize()-In.Tell() < 12 )
+				return 0;
 			In << DecompressLength << First << Last;
-			check(DecompressLength<=MAX_BUFFER_SIZE+1);
-			check(DecompressLength<=In.TotalSize()-In.Tell());
+			// The block holds one byte more than its length, and both indices are in it.
+			if
+			(	DecompressLength<0 || DecompressLength>MAX_BUFFER_SIZE || DecompressLength>=In.TotalSize()-In.Tell()
+			||	First<0 || First>DecompressLength || Last<0 || Last>DecompressLength )
+				return 0;
 			In.Serialize( &DecompressBuffer(0), ++DecompressLength );
 			for( i=0; i<257; i++ )
 				DecompressCount[ i ]=0;
@@ -119,7 +124,7 @@ class FCodecRLE : public FCodec
 {
 private:
 	enum {RLE_LEAD=5};
-	UBOOL EncodeEmitRun( FArchive& Out, BYTE Char, BYTE Count )
+	void EncodeEmitRun( FArchive& Out, BYTE Char, BYTE Count )
 	{
 		for( INT Down=Min<INT>(Count,RLE_LEAD); Down>0; Down-- )
 			Out << Char;
@@ -162,8 +167,11 @@ public:
 			}
 			else if( ++Count==RLE_LEAD )
 			{
+				if( In.AtEnd() )
+					return 0;
 				In << C;
-				check(C>=2);
+				if( C<2 )
+					return 0;
 				while( C-->RLE_LEAD )
 					Out << B;
 				Count = 0;
@@ -214,18 +222,22 @@ private:
 				Writer << B;
 			}
 		}
-		void ReadTable( FBitReader& Reader )
+		// Reads a tree of at most 256 leaves; returns whether it is one.
+		UBOOL ReadTable( FBitReader& Reader, INT& Leaves )
 		{
 			if( Reader.ReadBit() )
 			{
-				Child.Add( 2 );
-				for( INT i=0; i<Child.Num(); i++ )
+				if( ++Leaves > 256 )
+					return 0;
+				for( INT i=0; i<2; i++ )
 				{
-					Child( i ) = new FHuffman( -1 );
-					Child( i )->ReadTable( Reader );
+					Child.AddItem( new FHuffman( -1 ) );
+					if( !Child( i )->ReadTable( Reader, Leaves ) )
+						return 0;
 				}
 			}
 			else Ch = Arctor<BYTE>( Reader );
+			return !Reader.IsError();
 		}
 	};
 	static QSORT_RETURN CDECL CompareHuffman( const FHuffman** A, const FHuffman** B )
@@ -299,19 +311,26 @@ public:
 	UBOOL Decode( FArchive& In, FArchive& Out )
 	{
 		guard(FCodecHuffman::Decode);
-		INT Total;
+		INT Total, Leaves=1;
+		if( In.TotalSize()-In.Tell() < 4 )
+			return 0;
 		In << Total;
 		TArray<BYTE> InArray( In.TotalSize()-In.Tell() );
 		In.Serialize( &InArray(0), InArray.Num() );
 		FBitReader Reader( &InArray(0), InArray.Num()*8 );
 		FHuffman Root(-1);
-		Root.ReadTable( Reader );
+		if( !Root.ReadTable( Reader, Leaves ) )
+			return 0;
+		// Every symbol takes a bit or more. A tree of one leaf takes none, and no encoder writes one for data.
+		if( Total<0 || (SQWORD)Total>(SQWORD)InArray.Num()*8 || (Total>0 && Root.Ch!=-1) )
+			return 0;
 		while( Total-- > 0 )
 		{
-			check(!Reader.AtEnd());
 			FHuffman* Node = &Root;
 			while( Node->Ch==-1 )
 				Node = Node->Child( Reader.ReadBit() );
+			if( Reader.IsError() )
+				return 0;
 			BYTE B = Node->Ch;
 			Out << B;
 		}
@@ -381,21 +400,23 @@ class FCodecFull : public FCodec
 {
 private:
 	TArray<FCodec*> Codecs;
-	void Code( FArchive& In, FArchive& Out, INT Step, INT First, UBOOL (FCodec::*Func)(FArchive&,FArchive&) )
+	UBOOL Code( FArchive& In, FArchive& Out, INT Step, INT First, UBOOL (FCodec::*Func)(FArchive&,FArchive&) )
 	{
 		guard(FCodecFull::Code);
+		UBOOL Result = 1;
 		TArray<BYTE> InData, OutData;
 		for( INT i=0; i<Codecs.Num(); i++ )
 		{
 			FBufferReader Reader(InData);
 			FBufferWriter Writer(OutData);
-			(Codecs(First + Step*i)->*Func)( *(i ? &Reader : &In), *(i<Codecs.Num()-1 ? &Writer : &Out) );
+			Result &= (Codecs(First + Step*i)->*Func)( *(i ? &Reader : &In), *(i<Codecs.Num()-1 ? &Writer : &Out) );
 			if( i<Codecs.Num()-1 )
 			{
 				InData = OutData;
 				OutData.Empty();
 			}
 		}
+		return Result;
 		unguard;
 	}
 public:
@@ -409,8 +430,7 @@ public:
 	UBOOL Decode( FArchive& In, FArchive& Out )
 	{
 		guard(FCodecFull::Decode);
-		Code( In, Out, -1, Codecs.Num()-1, &FCodec::Decode );
-		return 1;
+		return Code( In, Out, -1, Codecs.Num()-1, &FCodec::Decode );
 		unguard;
 	}
 	void AddCodec( FCodec* InCodec )
