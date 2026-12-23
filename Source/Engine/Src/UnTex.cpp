@@ -123,6 +123,7 @@ static INT MipBytes( BYTE Format, INT USize, INT VSize )
 		case TEXF_RGBA7:
 		case TEXF_RGBA8:	return USize*VSize*4;
 		case TEXF_RGB16:	return USize*VSize*2;
+		case TEXF_RGB8:		return USize*VSize*3;
 		default:			return USize*VSize;
 	}
 }
@@ -133,7 +134,7 @@ static INT MipBytes( BYTE Format, INT USize, INT VSize )
 static void LoadMip( FMipmap& Mip, BYTE Format )
 {
 	Mip.DataArray.Load();
-	const INT Missing = MipBytes( Format, Mip.USize, Mip.VSize ) - Mip.DataArray.Num();
+	const INT Missing = MipBytes( Format, 1<<Mip.UBits, 1<<Mip.VBits ) - Mip.DataArray.Num();
 	if( Missing>0 )
 		Mip.DataArray.AddZeroed( Missing );
 }
@@ -391,6 +392,13 @@ static void SerializeMips( UTexture* Texture, FArchive& Ar, TArray<FMipmap>& Mip
 				NewMip->USize = NewMip->VSize = 1;
 				NewMip->UBits = NewMip->VBits = 0;
 			}
+			if( NewMip->UBits!=appCeilLogTwo(NewMip->USize) || NewMip->VBits!=appCeilLogTwo(NewMip->VSize) )
+			{
+				// Pixels are found by the bits.
+				debugf( NAME_Warning, TEXT("%s has a picture of %i x %i with bits for another size"), Texture ? Texture->GetFullName() : TEXT("A texture"), NewMip->USize, NewMip->VSize );
+				NewMip->UBits = appCeilLogTwo(NewMip->USize);
+				NewMip->VBits = appCeilLogTwo(NewMip->VSize);
+			}
 
 			// On Dreamcast, empty mip data after loading to save RAM
 			// Skip scripted textures which need their data for dynamic updates
@@ -456,7 +464,7 @@ void UTexture::PostLoad()
 		for( INT i=0; i<256; i++ )
 			new(Palette->Colors)FColor(i,i,i,0);
 	}
-	if( Mips.Num() && (USize!=Mips(0).USize || VSize!=Mips(0).VSize) )
+	if( Mips.Num() && (USize!=Mips(0).USize || VSize!=Mips(0).VSize || UBits!=Mips(0).UBits || VBits!=Mips(0).VBits) )
 	{
 		// The size that is drawn and the one of the picture have to be the same.
 		debugf( NAME_Warning, TEXT("%s says that it has %i x %i pixels, but it has %i x %i"), GetFullName(), USize, VSize, Mips(0).USize, Mips(0).VSize );
