@@ -36,11 +36,37 @@ void* ResolveThreadEntry( void* Arg )
 		appSprintf( Info->Error, TEXT("Network device not initialized") );
 	}
 #else
+	// Several names can be on their way at once, each in a thread, so nothing static may be used here.
+	ANSICHAR Name[ARRAY_COUNT(Info->HostName)];
+	for( INT n=0; n<ARRAY_COUNT(Name); n++ )
+		Name[n] = ToAnsi( Info->HostName[n] );
+	Name[ARRAY_COUNT(Name)-1] = 0;
+#if __BSD_SOCKETS__
+	addrinfo Hints, *List = NULL;
+	appMemzero( &Hints, sizeof(Hints) );
+	Hints.ai_family   = AF_INET;
+	Hints.ai_socktype = SOCK_STREAM;
+	INT Code = 0;
+	for( INT i=0; i<3; i++ )
+	{
+		Code = getaddrinfo( Name, NULL, &Hints, &List );
+		if( Code!=EAI_AGAIN )
+			break;
+		appSleep(1);
+	}
+	if( Code!=0 || !List )
+		appSprintf( Info->Error, TEXT("Can't find host %.160s (%i)"), Info->HostName, Code );
+	else
+		Info->Addr = ((sockaddr_in*)List->ai_addr)->sin_addr;
+	if( List )
+		freeaddrinfo( List );
+#else
+	// WinSock keeps one result for each thread.
 	HOSTENT* HostEnt = NULL;
 	INT e = 0;
 	for( INT i=0; i<3; i++)
 	{
-		HostEnt = gethostbyname( appToAnsi(Info->HostName) );
+		HostEnt = gethostbyname( Name );
 		if( HostEnt )
 			break;
 		e = WSAGetLastError();
@@ -50,9 +76,10 @@ void* ResolveThreadEntry( void* Arg )
 	}
 
 	if( HostEnt==NULL || HostEnt->h_addrtype!=PF_INET )
-		appSprintf( Info->Error, TEXT("Can't find host %s (%s)"), Info->HostName, SocketError(e) );
+		appSprintf( Info->Error, TEXT("Can't find host %.160s (%.60s)"), Info->HostName, SocketError(e) );
 	else
 		Info->Addr = *(in_addr*)( *HostEnt->h_addr_list );
+#endif
 #endif
 	Info->ThreadId = 0;
 	return 0;

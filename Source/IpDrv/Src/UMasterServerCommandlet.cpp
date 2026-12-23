@@ -63,7 +63,10 @@ class UMasterServerCommandlet : public UCommandlet
 
 		ConnectionCount = 0;
 		for (INT i=0; i<100; i++)
+		{
 			ConnectionTimer[i] = 0;
+			Connections[i]     = 0;
+		}
 
 		GConfig->GetInt( TEXT("MasterServer"), TEXT("ListenPort"), ListenSocket.Port, ConfigFileName );
 		ListenSocket.Socket = INVALID_SOCKET;
@@ -210,8 +213,10 @@ class UMasterServerCommandlet : public UCommandlet
 				MapCount++;
 			INT SendSize = 30*MapCount + 1024, SizeSize=sizeof(SendSize);
 			setsockopt( IncomingSocket, SOL_SOCKET, SO_SNDBUF, (char*)&SendSize, SizeSize );
+			if( Connections[ConnectionCount] != 0 )
+				closesocket( Connections[ConnectionCount] );
 			Connections[ConnectionCount++] = IncomingSocket;
-			if (ConnectionCount > 100)
+			if (ConnectionCount >= 100)
 				ConnectionCount = 0;
 
 			// We have a new connection, so lets send it an initial message.
@@ -232,10 +237,8 @@ class UMasterServerCommandlet : public UCommandlet
 		BYTE EncryptedString[ValidateSize];
 		BYTE EncodedString[(ValidateSize * 4) / 3 + 1];
 
-		BYTE* Pos = EncryptedString;
-		const TCHAR* Tmp = **ValidationString;
-		while( *Tmp )
-			*Pos++ = *Tmp++;
+		for( INT i=0; i<ValidateSize; i++ )
+			EncryptedString[i] = i<ValidationString->Len() ? (BYTE)(**ValidationString)[i] : 0;
 
 		gs_encrypt( EncryptedString, ValidateSize, SecretKey );
 		gs_encode( EncryptedString, ValidateSize, EncodedString );
@@ -415,12 +418,7 @@ class UMasterServerCommandlet : public UCommandlet
 	{
 		guard(PollConnections);
 
-		INT DeadSockets[100];
-		INT SocketCount = 0;
-
 		INT i;
-		for ( i=0; i<100; i++ )
-			DeadSockets[i] = 0;
 
 		for ( i=0; i<100; i++ )
 		{
@@ -443,7 +441,7 @@ class UMasterServerCommandlet : public UCommandlet
 					{
 						// Disconnect condition met.
 						closesocket(Connections[i]);
-						DeadSockets[SocketCount++] = i;
+						Connections[i] = 0;
 					} else if ( BytesReceived != SOCKET_ERROR )	{
 						// Real message.  Service.
 						OpStats.BytesReceived += BytesReceived;
@@ -456,16 +454,11 @@ class UMasterServerCommandlet : public UCommandlet
 					} else {
 						// Socket error, sever the socket.
 						closesocket(Connections[i]);
-						DeadSockets[SocketCount++] = i;
+						Connections[i] = 0;
 					}
 				}			
 			}
 		}
-
-		// Remove all dead sockets.
-		for ( i=0; i<100; i++ )
-			if (DeadSockets[i] > 0)
-				Connections[DeadSockets[i]] = 0;
 
 		unguard;
 	}
@@ -507,6 +500,7 @@ class UMasterServerCommandlet : public UCommandlet
 					send( Connections[Index], appToAnsi(*Final), Final.Len(), 0 );
 					closesocket( Connections[Index] );
 					Connections[Index] = 0;
+					return;
 				}
 			}
 

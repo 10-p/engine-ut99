@@ -603,9 +603,10 @@ void UActorChannel::Destroy()
 	guard(DestroyChannelActor);
 	if( Connection->Driver->ServerConnection )
 	{
+		// A channel that was refused while the level was not there yet has none.
 		check(!Actor || Actor->IsValid());
-		check(Level);
-		check(Level->IsValid());
+		check(!Actor || Level);
+		check(!Level || Level->IsValid());
 		check(Connection);
 		check(Connection->IsValid());
 		check(Connection->Driver);
