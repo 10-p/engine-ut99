@@ -141,6 +141,7 @@ class ENGINE_API UActorChannel : public UChannel
 	FString Describe();
 	void ReplicateActor();
 	void SetChannelActor( AActor* InActor );
+	void LoseActor();
 };
 
 /*-----------------------------------------------------------------------------
