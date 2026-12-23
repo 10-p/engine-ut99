@@ -62,8 +62,17 @@ ENGINE_API FArchive& operator<<( FArchive& Ar, FPoly& Poly )
 	guard(FPoly<<);
 	Ar << AR_INDEX(Poly.NumVertices);
 	Ar << Poly.Base << Poly.Normal << Poly.TextureU << Poly.TextureV;
-	for( INT i=0; i<Poly.NumVertices; i++ )
-		Ar << Poly.Vertex[i];
+	for( INT i=0; i<Poly.NumVertices && !Ar.IsError(); i++ )
+	{
+		// The number comes from the file, there may be more than fit in.
+		FVector Extra(0,0,0);
+		Ar << (i<FPoly::MAX_VERTICES ? Poly.Vertex[i] : Extra);
+	}
+	if( Ar.IsLoading() && (Poly.NumVertices<0 || Poly.NumVertices>FPoly::MAX_VERTICES) )
+	{
+		debugf( NAME_Warning, TEXT("A polygon with %i vertices, the limit is %i"), Poly.NumVertices, (INT)FPoly::MAX_VERTICES );
+		Poly.NumVertices = Clamp<INT>( Poly.NumVertices, 0, FPoly::MAX_VERTICES );
+	}
 	Ar << Poly.PolyFlags;
 	Ar << Poly.Actor << Poly.Texture << Poly.ItemName;
 	Ar << AR_INDEX(Poly.iLink) << AR_INDEX(Poly.iBrushPoly) << Poly.PanU << Poly.PanV;
@@ -101,6 +110,12 @@ ENGINE_API FArchive& operator<<( FArchive& Ar, FBspNode& N )
 	}
 	Ar << N.iZone[0] << N.iZone[1];
 	Ar << N.NumVertices;
+	if( Ar.IsLoading() && N.NumVertices>FBspNode::MAX_NODE_VERTICES )
+	{
+		// The renderer has room for so many and those that clipping adds.
+		debugf( NAME_Warning, TEXT("A BSP node with %i vertices, the limit is %i"), (INT)N.NumVertices, (INT)FBspNode::MAX_NODE_VERTICES );
+		N.NumVertices = FBspNode::MAX_NODE_VERTICES;
+	}
 	// iLeaf was serialized directly as INT in original, now SWORD - convert to INT for serialization
 	INT iLeaf0 = 0, iLeaf1 = 0;
 	if( Ar.IsSaving() )
@@ -125,6 +140,12 @@ ENGINE_API FArchive& operator<<( FArchive& Ar, FBspNode& N )
 	Ar << AR_INDEX(N.iCollisionBound) << AR_INDEX(N.iRenderBound);
 	Ar << N.iZone[0] << N.iZone[1];
 	Ar << N.NumVertices;
+	if( Ar.IsLoading() && N.NumVertices>FBspNode::MAX_NODE_VERTICES )
+	{
+		// The renderer has room for so many and those that clipping adds.
+		debugf( NAME_Warning, TEXT("A BSP node with %i vertices, the limit is %i"), (INT)N.NumVertices, (INT)FBspNode::MAX_NODE_VERTICES );
+		N.NumVertices = FBspNode::MAX_NODE_VERTICES;
+	}
 	Ar << N.iLeaf[0] << N.iLeaf[1];
 	if( Ar.IsLoading() )
 		N.NodeFlags &= ~(NF_IsNew|NF_IsFront|NF_IsBack);
