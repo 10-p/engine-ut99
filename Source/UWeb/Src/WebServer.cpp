@@ -194,7 +194,7 @@ static UBOOL IsServed( const FString& IncludePath, const FString& Filename )
 {
 	guard(IsServed);
 	return	IncludePath!=TEXT("") && !IsGuest()
-		&&	(!GIsClient || (appIsGamePath(*IncludePath) && Filename.InStr(TEXT(":"))==INDEX_NONE && Filename.Caps().InStr(TEXT(".INI"))==INDEX_NONE));
+		&&	(!GIsClient || (appIsGamePath(*IncludePath) && Filename.InStr(TEXT(":"))==INDEX_NONE && (FString(IncludePath) + TEXT("/") + *Filename).Caps().InStr(TEXT(".INI"))==INDEX_NONE));
 	unguard;
 }
 void UWebResponse::execIncludeBinaryFile( FFrame& Stack, RESULT_DECL )

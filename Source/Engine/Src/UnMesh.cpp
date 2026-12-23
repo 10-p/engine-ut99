@@ -95,7 +95,8 @@ INT UMesh::GetFrameOffset( INT Frame ) const
 void UMesh::LoadFrames()
 {
 	guard(UMesh::LoadFrames);
-	const UBOOL First = !Verts.Num();
+	const UBOOL First = !IsChecked;
+	IsChecked = 1;
 	Verts.Load();
 	Tris .Load();
 	const INT Missing = FrameVerts*Max(AnimFrames,1) - Verts.Num();

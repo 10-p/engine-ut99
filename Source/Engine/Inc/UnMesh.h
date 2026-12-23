@@ -217,6 +217,7 @@ class ENGINE_API UMesh : public UPrimitive
 	TLazyArray<FMeshTri>			Tris;
 	TArray<FMeshAnimSeq>			AnimSeqs;
 	TLazyArray<FMeshVertConnect>	Connects;
+	UBOOL							IsChecked;		// Whether its triangles were looked at.
 	TArray<FBox>					BoundingBoxes;
 	TArray<FSphere>					BoundingSpheres;//!!currently broken
 	TLazyArray<INT>					VertLinks;

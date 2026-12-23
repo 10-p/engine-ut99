@@ -16,14 +16,13 @@ Revision history:
 static BYTE* GNullContextResult = NULL;
 static INT   GNullContextSize   = 0;
 
-// The expression of a foreach that begins just now.
-static BYTE* GIteratorCode      = NULL;
+CORE_API BYTE* GForeachEnd=NULL;
 
 //
 // There is no object or class to go on in: leave out what the script wants there. The result is zero, as far as the
 // compiler knew its size; of a string it did not, so that stays as it is.
 //
-static void SkipContext( FFrame& Stack, RESULT_DECL, UBOOL bIterator )
+static void SkipContext( FFrame& Stack, RESULT_DECL )
 {
 	INT wSkip  = Stack.ReadWord();
 	BYTE bSize = *Stack.Code++;
@@ -36,13 +35,31 @@ static void SkipContext( FFrame& Stack, RESULT_DECL, UBOOL bIterator )
 		GNullContextResult = (BYTE*)Result;
 		GNullContextSize   = bSize;
 	}
+}
 
-	// A foreach over the actors of nobody ends at once. What follows is the place of its end.
-	if( bIterator )
-	{
-		INT wEndOffset = Stack.ReadWord();
-		Stack.Code     = &Stack.Node->Script(wEndOffset + 1);
-	}
+//
+// Pass over the parameters that a native function does not take. One that C++ calls has no end of them.
+//
+void FFrame::SkipParms()
+{
+	guardSlow(FFrame::SkipParms);
+	Code += GetParmsSize();
+	unguardSlow;
+}
+
+//
+// The size of the parameters from here on, with their end.
+//
+INT FFrame::GetParmsSize()
+{
+	guardSlow(FFrame::GetParmsSize);
+	FArchive Ar;
+	const INT iStart = Code - &Node->Script(0);
+	INT       iCode  = iStart;
+	while( iCode<Node->Script.Num() && Node->Script(iCode)!=EX_EndFunctionParms )
+		Node->SerializeExpr( iCode, Ar );
+	return iCode + (iCode<Node->Script.Num()) - iStart;
+	unguardSlow;
 }
 
 /*-----------------------------------------------------------------------------
@@ -282,7 +299,6 @@ IMPLEMENT_FUNCTION( UObject, EX_DefaultVariable, execDefaultVariable );
 void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 {
 	guard(UObject::execClassContext);
-	const UBOOL bIterator = GIteratorCode==Stack.Code-1;
 
 	// Get class expression.
 	UClass* ClassContext=NULL;
@@ -297,7 +313,7 @@ void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		Stack.Logf( TEXT("Accessed null class context") );
-		SkipContext( Stack, Result, bIterator );
+		SkipContext( Stack, Result );
 	}
 	unguardexec;
 }
@@ -672,7 +688,6 @@ IMPLEMENT_FUNCTION( UObject, EX_Self, execSelf );
 void UObject::execContext( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(UObject::execContext);
-	const UBOOL bIterator = GIteratorCode==Stack.Code-1;
 
 	// Get actor variable.
 	UObject* NewContext=NULL;
@@ -687,7 +702,7 @@ void UObject::execContext( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		Stack.Logf( TEXT("Accessed None") );
-		SkipContext( Stack, Result, bIterator );
+		SkipContext( Stack, Result );
 	}
 	unguardexecSlow;
 }
@@ -3752,7 +3767,25 @@ IMPLEMENT_FUNCTION(UObject,303,execIsA);
 
 void UObject::execIterator( FFrame& Stack, RESULT_DECL )
 {
-	GIteratorCode = Stack.Code;
+	guardSlow(UObject::execIterator);
+
+	// The place of the foreach's end follows its expression. An iterator goes on there.
+	FArchive Ar;
+	INT iCode = Stack.Code - &Stack.Node->Script(0);
+	Stack.Node->SerializeExpr( iCode, Ar );
+	BYTE *End = &Stack.Node->Script(iCode), *Outer = GForeachEnd;
+	GForeachEnd = End;
+	Stack.Step( Stack.Object, Result );
+
+	// None did, as over the actors of nobody: it ends at once.
+	if( GForeachEnd==End && Stack.Code==End )
+	{
+		INT wEndOffset = Stack.ReadWord();
+		Stack.Code     = &Stack.Node->Script(wEndOffset + 1);
+	}
+	GForeachEnd = Outer;
+
+	unguardexecSlow;
 }
 IMPLEMENT_FUNCTION( UObject, EX_Iterator, execIterator );
 

@@ -528,8 +528,12 @@ void UObject::Serialize( FArchive& Ar )
 				INT Offset = StateFrame->Code ? StateFrame->Code - &StateFrame->Node->Script(0) : INDEX_NONE;
 				Ar << AR_INDEX(Offset);
 				if( Offset!=INDEX_NONE )
-					if( Ar.IsLoading() ? !StateFrame->Node->IsA(UState::StaticClass()) || !StateFrame->Node->IsStatement(Offset) : Offset<0 || Offset>=StateFrame->Node->Script.Num() )
+				{
+					if( Offset<0 || Offset>=StateFrame->Node->Script.Num() || !StateFrame->Node->IsA(UState::StaticClass()) )
 						appErrorf( TEXT("%s: Offset mismatch: %i %i"), GetFullName(), Offset, StateFrame->Node->Script.Num() );
+					if( Ar.IsLoading() )
+						Offset = StateFrame->Node->NextStatement( Offset );	// One that saved the game goes on with the next.
+				}
 				StateFrame->Code = Offset!=INDEX_NONE ? &StateFrame->Node->Script(Offset) : NULL;
 			}
 			else StateFrame->Code = NULL;

@@ -258,7 +258,10 @@ void UField::Serialize( FArchive& Ar )
 	guard(UField::Serialize);
 	Super::Serialize( Ar );
 
+	UField* Parent = SuperField;
 	Ar << SuperField << Next;
+	if( Ar.IsLoading() && !Ar.IsTrans() && SuperField!=Parent && IsA(UStruct::StaticClass()) )
+		appErrorf( TEXT("%s is damaged: it has two parents"), GetFullName() );	// C++ is bound to the one that the file's table names.
 	if( Ar.IsLoading() )
 	{
 		HashNext = NULL;
@@ -721,8 +724,12 @@ void UStruct::Destroy()
 //
 struct FLoadedCode
 {
-	TArray<BYTE> Starts;	// Per place, whether a statement starts there.
-	TArray<INT>  Targets;	// What the code jumps to.
+	struct FTarget
+	{
+		INT Place, Token;
+	};
+	TArray<BYTE>    Starts;	// Per place, whether a statement starts there.
+	TArray<FTarget> Targets;// What the code jumps to, and what has to be there, EX_Max for anything.
 	INT          Faults;	// Wrong lengths of what can be skipped, and bools that are none.
 	FLoadedCode* Outer;		// An object that code names can load other code in between.
 	static FLoadedCode* Current;
@@ -736,11 +743,20 @@ struct FLoadedCode
 	{
 		Current = Outer;
 	}
-	UBOOL IsWhole()
+	void AddTarget( INT Place, INT Token=EX_Max )
+	{
+		FTarget& Target = Targets( Targets.Add() );
+		Target.Place = Place;
+		Target.Token = Token;
+	}
+	UBOOL IsWhole( TArray<BYTE>& Script )
 	{
 		for( INT i=0; i<Targets.Num(); i++ )
-			if( !Starts.IsValidIndex(Targets(i)) || !Starts(Targets(i)) )
+		{
+			const FTarget& Target = Targets(i);
+			if( !Starts.IsValidIndex(Target.Place) || !Starts(Target.Place) || (Target.Token!=EX_Max && Script(Target.Place)!=Target.Token) )
 				return 0;
+		}
 		return !Faults;
 	}
 };
@@ -769,22 +785,32 @@ void UStruct::Serialize( FArchive& Ar )
 	{
 		if( ScriptSize<0 || (Ar.TotalSize()!=INDEX_NONE && ScriptSize/5>Ar.TotalSize()) )	// In memory it takes up to five times the bytes.
 			appErrorf( TEXT("%s is damaged: its code has the size %i"), GetFullName(), ScriptSize );
-		Script.Empty();
+		Script.Empty( ScriptSize+1 );
 		Script.Add( ScriptSize );
+		((BYTE*)Script.GetData())[ScriptSize] = EX_EndFunctionParms;	// A native function that C++ calls looks for it.
 	}
 	INT iCode=0, LastStatement=EX_Nothing;
 	if( Ar.IsLoading() )
 	{
 		FLoadedCode Code( ScriptSize );
+		INT iLast=0, Tables=0;
 		while( iCode < ScriptSize )
 		{
 			const INT iStart = iCode;
 			const EExprToken Statement = SerializeExpr( iCode, Ar );
-			Code.Starts(iStart) = Statement!=EX_LabelTable;	// which is data
-			if( Statement!=EX_Nothing && Statement!=EX_LabelTable )
+			Code.Starts(iStart) = 1;
+			if( Statement==EX_LabelTable )
+				Tables++;
+			else if( Statement!=EX_Nothing )
+			{
 				LastStatement = Statement;
+				iLast         = iStart;
+				Code.Faults  += Tables;	// The labels are data, and come last.
+			}
 		}
-		if( !Code.IsWhole() )
+		for( INT i=iLast+1; i<ScriptSize; i++ )
+			Code.Starts(i) = 0;	// Behind the end there is nothing to run.
+		if( !Code.IsWhole(Script) )
 			appErrorf( TEXT("%s is damaged: its code leads into the middle of a statement"), GetFullName() );
 	}
 	else
@@ -804,16 +830,25 @@ void UStruct::Serialize( FArchive& Ar )
 }
 
 //
-// Whether a statement of the code starts here.
+// Where the first statement at this place of the code or after it starts. Behind the last one that does something there is none.
 //
-UBOOL UStruct::IsStatement( INT Offset )
+INT UStruct::NextStatement( INT Offset )
 {
-	guard(UStruct::IsStatement);
+	guard(UStruct::NextStatement);
 	FArchive Ar;
-	INT iCode=0;
-	while( iCode<Offset && iCode<Script.Num() )
-		SerializeExpr( iCode, Ar );
-	return iCode==Offset && iCode<Script.Num() && Script(iCode)!=EX_LabelTable;
+	INT iCode=0, iFound=INDEX_NONE;
+	while( iCode<Script.Num() )
+	{
+		const INT iStart = iCode;
+		const EExprToken Statement = SerializeExpr( iCode, Ar );
+		if( Statement==EX_LabelTable )
+			break;
+		if( iFound==INDEX_NONE && iStart>=Offset )
+			iFound = iStart;
+		if( iFound!=INDEX_NONE && Statement!=EX_Nothing )
+			return iFound;
+	}
+	return INDEX_NONE;
 	unguardobj;
 }
 
@@ -1075,15 +1110,6 @@ void UClass::PostLoad()
 	guard(UClass::PostLoad);
 	check(ClassWithin);
 	Super::PostLoad();
-
-	// The conditions for the calls that go over the network are statements of this class's code. A function that replaces
-	// another one goes by that one's.
-	for( UField* Field=Children; Field && Field->GetOuter()==this; Field=Field->Next )
-	{
-		UFunction* Function = Cast<UFunction>( Field );
-		if( Function && (Function->FunctionFlags & FUNC_Net) && !Function->GetSuperFunction() && !IsStatement(Function->RepOffset) )
-			appErrorf( TEXT("%s is damaged: its condition is not in the code"), Function->GetFullName() );
-	}
 
 	// Postload super.
 	if( GetSuperClass() )
@@ -1380,14 +1406,14 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		iCode += sizeof(INT); \
 	}
 
-	// A place in the code.
-	#define XFER_TARGET \
+	// A place in the code, and the token that is there.
+	#define XFER_TARGET(Token) \
 	{ \
 		XFER(_WORD); \
 		_WORD Target; \
 		appMemcpy( &Target, &Script(iCode-sizeof(_WORD)), sizeof(Target) ); \
 		if( FLoadedCode::Current && Ar.IsLoading() ) \
-			FLoadedCode::Current->Targets.AddItem( Target ); \
+			FLoadedCode::Current->AddTarget( Target, Token ); \
 	}
 
 	// Get expr token.
@@ -1420,7 +1446,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_Jump:
 		{
-			XFER_TARGET; // Code offset.
+			XFER_TARGET(EX_Max); // Code offset.
 			break;
 		}
 		case EX_LocalVariable:
@@ -1581,20 +1607,22 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_JumpIfNot:
 		{
-			XFER_TARGET; // Code offset.
+			XFER_TARGET(EX_Max); // Code offset.
 			SerializeExpr( iCode, Ar ); // Boolean expr.
 			break;
 		}
 		case EX_Iterator:
 		{
 			SerializeExpr( iCode, Ar ); // Iterator expr.
-			XFER_TARGET; // Code offset.
+			XFER_TARGET(EX_IteratorPop); // Code offset. It goes on behind that byte.
 			break;
 		}
 		case EX_Switch:
 		{
 			XFER(BYTE); // Value size.
 			SerializeExpr( iCode, Ar ); // Switch expr.
+			if( FLoadedCode::Current && Ar.IsLoading() )
+				FLoadedCode::Current->AddTarget( iCode, EX_Case );	// The cases are looked at one after the other.
 			break;
 		}
 		case EX_Assert:
@@ -1612,7 +1640,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 			if( W != MAXWORD )
 			{
 				if( FLoadedCode::Current && Ar.IsLoading() )
-					FLoadedCode::Current->Targets.AddItem( W );
+					FLoadedCode::Current->AddTarget( W, EX_Case );
 				SerializeExpr( iCode, Ar ); // Boolean expr.
 			}
 			break;
@@ -1627,7 +1655,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 				if( E->Name == NAME_None )
 					break;
 				if( FLoadedCode::Current && Ar.IsLoading() )
-					FLoadedCode::Current->Targets.AddItem( E->iCode );
+					FLoadedCode::Current->AddTarget( E->iCode );
 			}
 			break;
 		}
@@ -1719,6 +1747,11 @@ void UFunction::Serialize( FArchive& Ar )
 		if( !(FunctionFlags & FUNC_Native) && GLastStatement!=EX_Return )
 			appErrorf( TEXT("%s is damaged: its code does not end"), GetFullName() );
 
+		// Its members are variables, the parameters first.
+		for( UField* Field=Children; Field; Field=Field->Next )
+			if( !Field->IsA(UProperty::StaticClass()) )
+				appErrorf( TEXT("%s is damaged: it has %s as a variable"), GetFullName(), Field->GetFullName() );
+
 		// The parameters are counted in 16 bits, and all variables are on the stack.
 		enum {MAX_LOCALS=1<<20};
 		if( PropertiesSize>MAX_LOCALS )
@@ -1744,6 +1777,11 @@ void UFunction::PostLoad()
 {
 	guard(UFunction::PostLoad);
 	Super::PostLoad();
+
+	// The condition for a call that goes over the network is a statement of the class's code. A function that replaces
+	// another one goes by that one's.
+	if( (FunctionFlags & FUNC_Net) && !GetSuperFunction() && !(GetOwnerClass() && GetOwnerClass()->IsStatement(RepOffset)) )
+		appErrorf( TEXT("%s is damaged: its condition is not in the code"), GetFullName() );
 	unguard;
 }
 UProperty* UFunction::GetReturnProperty()
