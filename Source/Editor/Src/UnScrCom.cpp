@@ -807,7 +807,7 @@ INT FScriptCompiler::GetToken( FToken& Token, const FPropertyBase* Hint, INT NoC
 		c = GetChar(1);
 		while( (c!='"') && !IsEOL(c) )
 		{
-			if( c==PATH_SEPARATOR[0] )
+			if( c=='\\' )
 			{
 				c = GetChar(1);
 				if( IsEOL(c) )
