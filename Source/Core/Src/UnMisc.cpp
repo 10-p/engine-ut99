@@ -1608,10 +1608,12 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 			{
 				for( const TCHAR* Found=appStrfind(Raw ? *Part : *Text,Options[i]); Found && Allowed; Found=appStrfind(Found+1,Options[i]) )
 				{
-					FString Value;
-					for( const TCHAR* c=Found+appStrlen(Options[i]); *c; c++ )
-						if( *c!='"' )
-							Value += FString::Chr( *c );
+					// Quotes around the value, or around the whole part.
+					FString Value = Found + appStrlen(Options[i]);
+					if( Raw && Value.Len()>1 && Value.Left(1)==TEXT("\"") && Value.Right(1)==TEXT("\"") )
+						Value = Value.Mid( 1, Value.Len()-2 );
+					else if( Raw && Part.Left(1)==TEXT("\"") && Value.Right(1)==TEXT("\"") )
+						Value = Value.Left( Value.Len()-1 );
 					Allowed = Exts[i] && Value.Right(4)==Exts[i];
 					for( const TCHAR* c=*Value; *c && Allowed; c++ )
 						Allowed = appIsAlnum(*c) || *c=='_' || *c=='-' || *c=='.';
