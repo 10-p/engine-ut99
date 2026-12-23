@@ -1600,6 +1600,21 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 	unguard;
 }
 
+//
+// Whether an address is one for a web browser: http or https.
+//
+CORE_API UBOOL appIsBrowserURL( const TCHAR* URL )
+{
+	guard(appIsBrowserURL);
+	for( const TCHAR* c=URL; *c; c++ )
+		if( (TCHARU)*c<=' ' || *c=='"' || *c=='<' || *c=='>' || *c=='|' || *c=='`' )
+			return 0;
+	return
+		appStrnicmp( URL, TEXT("http://"),  7 )==0
+	||	appStrnicmp( URL, TEXT("https://"), 8 )==0;
+	unguard;
+}
+
 /*-----------------------------------------------------------------------------
 	High level file functions.
 -----------------------------------------------------------------------------*/

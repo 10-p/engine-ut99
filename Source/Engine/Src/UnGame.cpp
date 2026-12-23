@@ -660,7 +660,10 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// External URL.
 		guard(ExternalURL);
-		appLaunchURL( *URL.String(), TEXT(""), &Error );
+		if( appIsBrowserURL( *URL.String() ) )
+			appLaunchURL( *URL.String(), TEXT(""), &Error );
+		else
+			Error = FString::Printf( TEXT("%s is not an address for a web browser"), *URL.String() );
 		unguard;
 		return 0;
 	}
