@@ -876,10 +876,10 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
-			if( appIsProtectedSetting( Section, Key ) )
-				continue;
 			if( Array )
 			{
+				if( appIsProtectedSetting( Section, Key, TEXT("") ) )
+					continue;
 				TMultiMap<FString,FString>* Sec = GConfig->GetSectionPrivate( Section, 1, 0, Filename );
 				check(Sec);
 				Sec->Remove( Key );
@@ -1758,7 +1758,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				while( *Str==' ' )
 					Str++;
-				if( appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), PropertyName ) )
+				if( appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), PropertyName, Str ) )
 					Ar.Logf( NAME_ExecWarning, TEXT("%s can only be changed in the ini file"), PropertyName );
 				else
 					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );

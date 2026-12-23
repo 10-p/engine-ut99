@@ -1486,15 +1486,16 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 -----------------------------------------------------------------------------*/
 
 //
-// The folders of the game come from the ini file alone: these settings stay as they are while the game runs.
+// The folders of the game come from the ini file alone: these settings stay as they are while the game runs. Mods such
+// as OldSkool move the saved games to another folder of the game, and may.
 //
-CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key )
+CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value )
 {
 	return
 		GIsRunning
 	&&	!GIsEditor
 	&&	appStricmp( Section, TEXT("Core.System") )==0
-	&&	(	appStrnicmp( Key, TEXT("SavePath"),  8 )==0
+	&&	(	(appStrnicmp( Key, TEXT("SavePath"), 8 )==0 && (!appIsGamePath(Value) || appStrlen(Value)>200))
 		||	appStrnicmp( Key, TEXT("CachePath"), 9 )==0
 		||	appStrnicmp( Key, TEXT("CacheExt"),  8 )==0
 		||	appStrnicmp( Key, TEXT("Paths"),     5 )==0 );

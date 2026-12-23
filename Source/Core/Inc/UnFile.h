@@ -83,7 +83,7 @@ CORE_API class FGuid appCreateGuid();
 CORE_API void appCreateTempFilename( const TCHAR* Path, TCHAR* Result256 );
 CORE_API void appCleanFileCache();
 CORE_API UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out );
-CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key );
+CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value );
 CORE_API const TCHAR* appFileNameOnly( const TCHAR* Path );
 CORE_API FString appConfigFileName( const TCHAR* Name );
 CORE_API UBOOL appIsGamePath( const TCHAR* Path );
