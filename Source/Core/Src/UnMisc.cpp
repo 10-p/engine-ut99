@@ -13,24 +13,31 @@
 	FOutputDevice implementation.
 -----------------------------------------------------------------------------*/
 
+//
+// Whether the ini file silences a kind of message. An error is none: whoever reports one relies on the game to end.
+//
+static UBOOL IsSilenced( const FOutputDevice* Out, EName Event )
+{
+	return FName::SafeSuppressed(Event) && Event!=NAME_Critical && Out!=GError;
+}
 void FOutputDevice::Log( EName Event, const TCHAR* Str )
 {
-	if( !FName::SafeSuppressed(Event) )
+	if( !IsSilenced(this,Event) )
 		Serialize( Str, Event );
 }
 void FOutputDevice::Log( const TCHAR* Str )
 {
-	if( !FName::SafeSuppressed(NAME_Log) )
+	if( !IsSilenced(this,NAME_Log) )
 		Serialize( Str, NAME_Log );
 }
 void FOutputDevice::Log( const FString& S )
 {
-	if( !FName::SafeSuppressed(NAME_Log) )
+	if( !IsSilenced(this,NAME_Log) )
 		Serialize( *S, NAME_Log );
 }
 void FOutputDevice::Log( enum EName Type, const FString& S )
 {
-	if( !FName::SafeSuppressed(Type) )
+	if( !IsSilenced(this,Type) )
 		Serialize( *S, Type );
 }
 // Formats a log line and serializes it whole: in a stack buffer when it fits, else in a heap buffer grown until it
@@ -60,7 +67,7 @@ static void SerializeLogf( FOutputDevice* Out, EName Event, const TCHAR* Fmt, va
 }
 void FOutputDevice::Logf( EName Event, const TCHAR* Fmt, ... )
 {
-	if( !FName::SafeSuppressed(Event) )
+	if( !IsSilenced(this,Event) )
 	{
 		va_list Args;
 		va_start( Args, Fmt );
@@ -70,7 +77,7 @@ void FOutputDevice::Logf( EName Event, const TCHAR* Fmt, ... )
 }
 void FOutputDevice::Logf( const TCHAR* Fmt, ... )
 {
-	if( !FName::SafeSuppressed(NAME_Log) )
+	if( !IsSilenced(this,NAME_Log) )
 	{
 		va_list Args;
 		va_start( Args, Fmt );

@@ -1841,11 +1841,10 @@ void UFunction::Bind()
 	else if( iNative != 0 )
 	{
 		// Find hardcoded native.
-		// The low numbers are instructions, and no functions.
+		// The low numbers are instructions and conversions, and no functions.
 		check(iNative<EX_Max);
 		check(GNatives[iNative]!=0);
-		const UBOOL IsFunction = iNative>=EX_FirstNative || (iNative>=EX_MinConversion && iNative<EX_MaxConversion);
-		Func = IsFunction && !IsPollFunction(iNative) ? GNatives[iNative] : (Native)&UObject::execUndefined;
+		Func = iNative>=EX_FirstNative && !IsPollFunction(iNative) ? GNatives[iNative] : (Native)&UObject::execUndefined;
 	}
 	else
 	{
