@@ -1505,11 +1505,21 @@ void AActor::ProcessState( FLOAT DeltaSeconds )
 			(this->*GNatives[GetStateFrame()->LatentAction])( *GetStateFrame(), (BYTE*)&DeltaSeconds );
 
 		// Execute code.
+		UObject* OldExecutor   = FStateFrame::Executor;
+		FStateFrame::Executor  = this;
+		FStateFrame::IsPending = 0;
 		INT NumStates=0;
 		while( !bDeleteMe && GetStateFrame()->Code && !GetStateFrame()->LatentAction )
 		{
 			BYTE Buffer[MAX_CONST_SIZE];
 			GetStateFrame()->Step( this, Buffer );
+			if( FStateFrame::IsPending )
+			{
+				// A GotoState in the statement takes effect at its end.
+				GetStateFrame()->Node  = FStateFrame::PendingNode;
+				GetStateFrame()->Code  = FStateFrame::PendingCode;
+				FStateFrame::IsPending = 0;
+			}
 			if( GetStateFrame()->StateNode!=OldStateNode )
 			{
 				OldStateNode = GetStateFrame()->StateNode;
@@ -1520,6 +1530,8 @@ void AActor::ProcessState( FLOAT DeltaSeconds )
 				}
 			}
 		}
+		FStateFrame::Executor  = OldExecutor;
+		FStateFrame::IsPending = 0;
 		if( --GScriptEntryTag==0 )
 			unclock(GScriptCycles);
 		unguardf(( TEXT("Object %s, Old State %s, New State %s"), GetFullName(), OldStateNode->GetFullName(), GetStateFrame()->StateNode->GetFullName() ));

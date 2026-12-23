@@ -104,6 +104,10 @@ void FFrame::Serialize( const TCHAR* V, EName Event )
 // If state is NAME_None or was not found, goes to no state.
 // Returns 1 if we went to a state, 0 if went to no state.
 //
+UObject* FStateFrame::Executor    = NULL;
+UStruct* FStateFrame::PendingNode = NULL;
+BYTE*    FStateFrame::PendingCode = NULL;
+UBOOL    FStateFrame::IsPending   = 0;
 EGotoState UObject::GotoState( FName NewState )
 {
 	guard(UObject::GotoState);
@@ -3394,6 +3398,14 @@ void UObject::execGotoState( FFrame& Stack, RESULT_DECL )
 	P_GET_NAME_OPTX( L, NAME_None );
 	P_FINISH;
 
+	// The object's own state code has to finish the statement that this call is a part of.
+	static INT Depth = 0;
+	const UBOOL bExecuting = StateFrame && FStateFrame::Executor==this;
+	UStruct*    OldNode    = bExecuting ? StateFrame->Node : NULL;
+	BYTE*       OldCode    = bExecuting ? StateFrame->Code : NULL;
+	if( bExecuting )
+		Depth++;
+
 	// Go to the state.
 	EGotoState Result = GOTOSTATE_Success;
 	if( S!=CurrentStateName )
@@ -3415,6 +3427,14 @@ void UObject::execGotoState( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		// Safely preempted by another GotoState.
+	}
+	if( bExecuting && --Depth==0 )
+	{
+		FStateFrame::PendingNode = StateFrame->Node;
+		FStateFrame::PendingCode = StateFrame->Code;
+		FStateFrame::IsPending   = 1;
+		StateFrame->Node         = OldNode;
+		StateFrame->Code         = OldCode;
 	}
 	unguardexecSlow;
 }
