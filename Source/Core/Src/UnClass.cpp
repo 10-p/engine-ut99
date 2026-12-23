@@ -713,8 +713,40 @@ void UStruct::Destroy()
 	Super::Destroy();
 	unguard;
 }
-// The farthest place that the code which is being serialized jumps to.
-static INT* GLastTarget=NULL;
+//
+// The code that is being loaded. It runs from statement to statement: a jump leads to the start of one, and the last one is
+// an end. So nothing runs that was not looked at when it was loaded.
+//
+struct FLoadedCode
+{
+	TArray<BYTE> Starts;	// Per place, whether a statement starts there.
+	TArray<INT>  Targets;	// What the code jumps to.
+	INT          Faults;	// Wrong lengths of what can be skipped, and bools that are none.
+	FLoadedCode* Outer;		// An object that code names can load other code in between.
+	static FLoadedCode* Current;
+	FLoadedCode( INT Size )
+	:	Starts(0), Faults(0), Outer(Current)
+	{
+		Starts.AddZeroed( Size );
+		Current = this;
+	}
+	~FLoadedCode()
+	{
+		Current = Outer;
+	}
+	UBOOL IsWhole()
+	{
+		for( INT i=0; i<Targets.Num(); i++ )
+			if( !Starts.IsValidIndex(Targets(i)) || !Starts(Targets(i)) )
+				return 0;
+		return !Faults;
+	}
+};
+FLoadedCode* FLoadedCode::Current=NULL;
+
+// The last statement of the code that was loaded last, other than one that does nothing.
+static INT GLastStatement=0;
+
 void UStruct::Serialize( FArchive& Ar )
 {
 	guard(UStruct::Serialize);
@@ -738,20 +770,32 @@ void UStruct::Serialize( FArchive& Ar )
 		Script.Empty();
 		Script.Add( ScriptSize );
 	}
-	// What the code jumps to is in the code. An object that it names can load other code in between.
-	INT iCode = 0, LastTarget = 0, *OuterTarget = GLastTarget;
-	GLastTarget = &LastTarget;
-	while( iCode < ScriptSize )
-		SerializeExpr( iCode, Ar );
-	GLastTarget = OuterTarget;
+	INT iCode=0, LastStatement=EX_Nothing;
+	if( Ar.IsLoading() )
+	{
+		FLoadedCode Code( ScriptSize );
+		while( iCode < ScriptSize )
+		{
+			Code.Starts(iCode) = 1;
+			const EExprToken Statement = SerializeExpr( iCode, Ar );
+			if( Statement!=EX_Nothing && Statement!=EX_LabelTable )
+				LastStatement = Statement;
+		}
+		if( !Code.IsWhole() )
+			appErrorf( TEXT("%s is damaged: its code leads into the middle of a statement"), GetFullName() );
+	}
+	else
+	{
+		while( iCode < ScriptSize )
+			SerializeExpr( iCode, Ar );
+	}
 	if( iCode != ScriptSize )
 		appErrorf( TEXT("Script serialization mismatch: Got %i, expected %i"), iCode, ScriptSize );
-	if( Ar.IsLoading() && ScriptSize && LastTarget>=ScriptSize )
-		appErrorf( TEXT("%s is damaged: its code jumps to %i of %i"), GetFullName(), LastTarget, ScriptSize );
 
 	// Link the properties.
 	if( Ar.IsLoading() )
 		Link( Ar, 1 );
+	GLastStatement = LastStatement;
 
 	unguardobj;
 }
@@ -850,19 +894,22 @@ void UState::Serialize( FArchive& Ar )
 	Ar << ProbeMask << IgnoreMask;
 	Ar << LabelTableOffset << StateFlags;
 
-	// The labels are looked for up to one without a name, and lead into the code.
-	if( Ar.IsLoading() && LabelTableOffset!=MAXWORD )
+	// Code of a state ends with a stop.
+	if( Ar.IsLoading() && GetClass()==UState::StaticClass() && Script.Num() && GLastStatement!=EX_Stop )
+		appErrorf( TEXT("%s is damaged: its code does not end"), GetFullName() );
+
+	// The labels are looked for up to one without a name, and lead into the code. A table that does not is not used.
+	if( Ar.IsLoading() )
 	{
-		FLabelEntry Entry( NAME_None, 0 );
-		for( INT i=LabelTableOffset; ; i+=sizeof(Entry) )
+		FLabelEntry Entry( NAME_Class, 0 );
+		for( INT i=LabelTableOffset; LabelTableOffset!=MAXWORD && Entry.Name!=NAME_None; i+=sizeof(Entry) )
 		{
-			if( i+(INT)sizeof(Entry)>Script.Num() )
-				appErrorf( TEXT("%s is damaged: its labels are at %i of %i"), GetFullName(), LabelTableOffset, Script.Num() );
-			appMemcpy( &Entry, &Script(i), sizeof(Entry) );
-			if( Entry.Name==NAME_None )
-				break;
-			if( Entry.iCode<0 || Entry.iCode>=Script.Num() )
-				appErrorf( TEXT("%s is damaged: a label is at %i of %i"), GetFullName(), Entry.iCode, Script.Num() );
+			if( i+(INT)sizeof(Entry)<=Script.Num() )
+				appMemcpy( &Entry, &Script(i), sizeof(Entry) );
+			else
+				Entry.iCode = INDEX_NONE;
+			if( Entry.Name!=NAME_None && (Entry.iCode<0 || Entry.iCode>=Script.Num()) )
+				LabelTableOffset = MAXWORD;
 		}
 	}
 
@@ -1285,14 +1332,14 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		iCode += sizeof(INT); \
 	}
 
-	// A place in the code, or so many bytes after this instruction's operands.
-	#define XFER_TARGET(iFrom) \
+	// A place in the code.
+	#define XFER_TARGET \
 	{ \
 		XFER(_WORD); \
 		_WORD Target; \
 		appMemcpy( &Target, &Script(iCode-sizeof(_WORD)), sizeof(Target) ); \
-		if( GLastTarget && Ar.IsLoading() ) \
-			*GLastTarget = Max<INT>( *GLastTarget, (iFrom)+Target ); \
+		if( FLoadedCode::Current && Ar.IsLoading() ) \
+			FLoadedCode::Current->Targets.AddItem( Target ); \
 	}
 
 	// Get expr token.
@@ -1325,7 +1372,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_Jump:
 		{
-			XFER_TARGET(0); // Code offset.
+			XFER_TARGET; // Code offset.
 			break;
 		}
 		case EX_LocalVariable:
@@ -1336,6 +1383,25 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 			break;
 		}
 		case EX_BoolVariable:
+		{
+			const INT        iVariable = iCode;
+			const EExprToken Variable  = SerializeExpr( iCode, Ar ); // Variable expr.
+			if( FLoadedCode::Current && Ar.IsLoading() )
+			{
+				// It is run with the property that this variable names, whose bit it takes.
+				UObject* Property = NULL;
+				if( Variable==EX_LocalVariable || Variable==EX_InstanceVariable || Variable==EX_DefaultVariable || Variable==EX_StructMember )
+				{
+					INT Ref;
+					appMemcpy( &Ref, &Script(iVariable+(INT)sizeof(BYTE)), sizeof(Ref) );
+					Property = UObject::GetScriptObject( Ref );
+				}
+				else FLoadedCode::Current->Faults++;
+				if( Property && !Property->IsA(UBoolProperty::StaticClass()) )
+					FLoadedCode::Current->Faults++;
+			}
+			break;
+		}
 		case EX_Nothing:
 		case EX_EndFunctionParms:
 		case EX_IntZero:
@@ -1382,9 +1448,14 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		case EX_Context:
 		{
 			SerializeExpr( iCode, Ar ); // Object expression.
-			XFER_TARGET(iCode+(INT)sizeof(BYTE)); // Code offset for NULL expressions.
+			XFER(_WORD); // Code offset for NULL expressions.
+			_WORD W;
+			appMemcpy( &W, &Script(iCode-sizeof(_WORD)), sizeof(W) );
 			XFER(BYTE); // Zero-fill size if skipped.
+			const INT iStart = iCode;
 			SerializeExpr( iCode, Ar ); // Context expression.
+			if( FLoadedCode::Current && Ar.IsLoading() && iCode!=iStart+W )
+				FLoadedCode::Current->Faults++;
 			break;
 		}
 		case EX_ArrayElement:
@@ -1462,14 +1533,14 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_JumpIfNot:
 		{
-			XFER_TARGET(0); // Code offset.
+			XFER_TARGET; // Code offset.
 			SerializeExpr( iCode, Ar ); // Boolean expr.
 			break;
 		}
 		case EX_Iterator:
 		{
 			SerializeExpr( iCode, Ar ); // Iterator expr.
-			XFER_TARGET(0); // Code offset.
+			XFER_TARGET; // Code offset.
 			break;
 		}
 		case EX_Switch:
@@ -1492,8 +1563,8 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 			appMemcpy( &W, &Script(iCode-sizeof(_WORD)), sizeof(W) );
 			if( W != MAXWORD )
 			{
-				if( GLastTarget && Ar.IsLoading() )
-					*GLastTarget = Max<INT>( *GLastTarget, W );
+				if( FLoadedCode::Current && Ar.IsLoading() )
+					FLoadedCode::Current->Targets.AddItem( W );
 				SerializeExpr( iCode, Ar ); // Boolean expr.
 			}
 			break;
@@ -1507,8 +1578,8 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 				XFER(FLabelEntry);
 				if( E->Name == NAME_None )
 					break;
-				if( GLastTarget && Ar.IsLoading() )
-					*GLastTarget = Max( *GLastTarget, E->iCode<0 ? MAXINT : E->iCode );
+				if( FLoadedCode::Current && Ar.IsLoading() )
+					FLoadedCode::Current->Targets.AddItem( E->iCode );
 			}
 			break;
 		}
@@ -1519,8 +1590,13 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_Skip:
 		{
-			XFER_TARGET(iCode); // Skip size.
+			XFER(_WORD); // Skip size, with the end of the operator's parameters.
+			_WORD W;
+			appMemcpy( &W, &Script(iCode-sizeof(_WORD)), sizeof(W) );
+			const INT iStart = iCode;
 			SerializeExpr( iCode, Ar ); // Expression to possibly skip.
+			if( FLoadedCode::Current && Ar.IsLoading() && iCode+1!=iStart+W )
+				FLoadedCode::Current->Faults++;
 			break;
 		}
 		case EX_StructCmpEq:
@@ -1591,6 +1667,10 @@ void UFunction::Serialize( FArchive& Ar )
 		NumParms          = 0;
 		ParmsSize         = 0;
 		ReturnValueOffset = MAXWORD;
+		// Code of a function ends with a return.
+		if( !(FunctionFlags & FUNC_Native) && GLastStatement!=EX_Return )
+			appErrorf( TEXT("%s is damaged: its code does not end"), GetFullName() );
+
 		// The parameters are counted in 16 bits, and all variables are on the stack.
 		enum {MAX_LOCALS=1<<20};
 		if( PropertiesSize>MAX_LOCALS )
