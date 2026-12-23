@@ -713,6 +713,8 @@ void UStruct::Destroy()
 	Super::Destroy();
 	unguard;
 }
+// The farthest place that the code which is being serialized jumps to.
+static INT* GLastTarget=NULL;
 void UStruct::Serialize( FArchive& Ar )
 {
 	guard(UStruct::Serialize);
@@ -736,11 +738,16 @@ void UStruct::Serialize( FArchive& Ar )
 		Script.Empty();
 		Script.Add( ScriptSize );
 	}
-	INT iCode = 0;
+	// What the code jumps to is in the code. An object that it names can load other code in between.
+	INT iCode = 0, LastTarget = 0, *OuterTarget = GLastTarget;
+	GLastTarget = &LastTarget;
 	while( iCode < ScriptSize )
 		SerializeExpr( iCode, Ar );
+	GLastTarget = OuterTarget;
 	if( iCode != ScriptSize )
 		appErrorf( TEXT("Script serialization mismatch: Got %i, expected %i"), iCode, ScriptSize );
+	if( Ar.IsLoading() && ScriptSize && LastTarget>=ScriptSize )
+		appErrorf( TEXT("%s is damaged: its code jumps to %i of %i"), GetFullName(), LastTarget, ScriptSize );
 
 	// Link the properties.
 	if( Ar.IsLoading() )
@@ -842,6 +849,22 @@ void UState::Serialize( FArchive& Ar )
 	// Class/State-specific union info.
 	Ar << ProbeMask << IgnoreMask;
 	Ar << LabelTableOffset << StateFlags;
+
+	// The labels are looked for up to one without a name, and lead into the code.
+	if( Ar.IsLoading() && LabelTableOffset!=MAXWORD )
+	{
+		FLabelEntry Entry( NAME_None, 0 );
+		for( INT i=LabelTableOffset; ; i+=sizeof(Entry) )
+		{
+			if( i+(INT)sizeof(Entry)>Script.Num() )
+				appErrorf( TEXT("%s is damaged: its labels are at %i of %i"), GetFullName(), LabelTableOffset, Script.Num() );
+			appMemcpy( &Entry, &Script(i), sizeof(Entry) );
+			if( Entry.Name==NAME_None )
+				break;
+			if( Entry.iCode<0 || Entry.iCode>=Script.Num() )
+				appErrorf( TEXT("%s is damaged: a label is at %i of %i"), GetFullName(), Entry.iCode, Script.Num() );
+		}
+	}
 
 	unguard;
 }
@@ -1243,7 +1266,8 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 	// pointer width. The archive is handed the object itself -- loading resolves it from the
 	// package, saving writes the package's own reference, garbage collection marks it, and a reference-
 	// replacing archive may hand back another -- and the slot is rewritten from whatever comes back.
-	#define XFER_OBJ \
+	// C++ takes the object for one of a kind that the instruction says; another one is damage.
+	#define XFER_OBJ(TKind) \
 	{ \
 		XFER_ROOM(sizeof(INT)); \
 		UObject* Obj = NULL; \
@@ -1254,9 +1278,21 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 			Obj = UObject::GetScriptObject( Ref ); \
 		} \
 		Ar << Obj; \
+		if( Obj && Ar.IsLoading() && !Obj->IsA(TKind::StaticClass()) ) \
+			appErrorf( TEXT("%s is damaged: its code takes %s for a %s"), GetFullName(), Obj->GetFullName(), TKind::StaticClass()->GetName() ); \
 		INT NewRef = UObject::GetScriptRef( Obj ); \
 		appMemcpy( &Script(iCode), &NewRef, sizeof(NewRef) ); \
 		iCode += sizeof(INT); \
+	}
+
+	// A place in the code, or so many bytes after this instruction's operands.
+	#define XFER_TARGET(iFrom) \
+	{ \
+		XFER(_WORD); \
+		_WORD Target; \
+		appMemcpy( &Target, &Script(iCode-sizeof(_WORD)), sizeof(Target) ); \
+		if( GLastTarget && Ar.IsLoading() ) \
+			*GLastTarget = Max<INT>( *GLastTarget, (iFrom)+Target ); \
 	}
 
 	// Get expr token.
@@ -1289,14 +1325,14 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_Jump:
 		{
-			XFER(_WORD); // Code offset.
+			XFER_TARGET(0); // Code offset.
 			break;
 		}
 		case EX_LocalVariable:
 		case EX_InstanceVariable:
 		case EX_DefaultVariable:
 		{
-			XFER_OBJ;
+			XFER_OBJ(UProperty);
 			break;
 		}
 		case EX_BoolVariable:
@@ -1326,7 +1362,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_FinalFunction:
 		{
-			XFER_OBJ; // Stack node.
+			XFER_OBJ(UFunction); // Stack node.
 			while( SerializeExpr( iCode, Ar ) != EX_EndFunctionParms ); // Parms.
 			break;
 		}
@@ -1339,14 +1375,14 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_NativeParm:
 		{
-			XFER_OBJ;
+			XFER_OBJ(UProperty);
 			break;
 		}
 		case EX_ClassContext:
 		case EX_Context:
 		{
 			SerializeExpr( iCode, Ar ); // Object expression.
-			XFER(_WORD); // Code offset for NULL expressions.
+			XFER_TARGET(iCode+(INT)sizeof(BYTE)); // Code offset for NULL expressions.
 			XFER(BYTE); // Zero-fill size if skipped.
 			SerializeExpr( iCode, Ar ); // Context expression.
 			break;
@@ -1388,7 +1424,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_ObjectConst:
 		{
-			XFER_OBJ;
+			XFER_OBJ(UObject);
 			break;
 		}
 		case EX_NameConst:
@@ -1414,26 +1450,26 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_MetaCast:
 		{
-			XFER_OBJ;
+			XFER_OBJ(UClass);
 			SerializeExpr( iCode, Ar );
 			break;
 		}
 		case EX_DynamicCast:
 		{
-			XFER_OBJ;
+			XFER_OBJ(UClass);
 			SerializeExpr( iCode, Ar );
 			break;
 		}
 		case EX_JumpIfNot:
 		{
-			XFER(_WORD); // Code offset.
+			XFER_TARGET(0); // Code offset.
 			SerializeExpr( iCode, Ar ); // Boolean expr.
 			break;
 		}
 		case EX_Iterator:
 		{
 			SerializeExpr( iCode, Ar ); // Iterator expr.
-			XFER(_WORD); // Code offset.
+			XFER_TARGET(0); // Code offset.
 			break;
 		}
 		case EX_Switch:
@@ -1455,7 +1491,11 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 			_WORD W;
 			appMemcpy( &W, &Script(iCode-sizeof(_WORD)), sizeof(W) );
 			if( W != MAXWORD )
+			{
+				if( GLastTarget && Ar.IsLoading() )
+					*GLastTarget = Max<INT>( *GLastTarget, W );
 				SerializeExpr( iCode, Ar ); // Boolean expr.
+			}
 			break;
 		}
 		case EX_LabelTable:
@@ -1467,6 +1507,8 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 				XFER(FLabelEntry);
 				if( E->Name == NAME_None )
 					break;
+				if( GLastTarget && Ar.IsLoading() )
+					*GLastTarget = Max( *GLastTarget, E->iCode<0 ? MAXINT : E->iCode );
 			}
 			break;
 		}
@@ -1477,21 +1519,21 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_Skip:
 		{
-			XFER(_WORD); // Skip size.
+			XFER_TARGET(iCode); // Skip size.
 			SerializeExpr( iCode, Ar ); // Expression to possibly skip.
 			break;
 		}
 		case EX_StructCmpEq:
 		case EX_StructCmpNe:
 		{
-			XFER_OBJ; // Struct.
+			XFER_OBJ(UStruct); // Struct.
 			SerializeExpr( iCode, Ar ); // Left expr.
 			SerializeExpr( iCode, Ar ); // Right expr.
 			break;
 		}
 		case EX_StructMember:
 		{
-			XFER_OBJ; // Property.
+			XFER_OBJ(UProperty); // Property.
 			SerializeExpr( iCode, Ar ); // Inner expr.
 			break;
 		}
@@ -1503,6 +1545,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 	}
 	return Expr;
+	#undef XFER_TARGET
 	#undef XFER_OBJ
 	#undef XFER
 	unguardf(( TEXT("(%02X)"), Expr ));
@@ -1548,8 +1591,14 @@ void UFunction::Serialize( FArchive& Ar )
 		NumParms          = 0;
 		ParmsSize         = 0;
 		ReturnValueOffset = MAXWORD;
+		// The parameters are counted in 16 bits, and all variables are on the stack.
+		enum {MAX_LOCALS=1<<20};
+		if( PropertiesSize>MAX_LOCALS )
+			appErrorf( TEXT("%s is damaged: its variables take %i bytes"), GetFullName(), PropertiesSize );
 		for( UProperty* Property=Cast<UProperty>(Children); Property && (Property->PropertyFlags & CPF_Parm); Property=Cast<UProperty>(Property->Next) )
 		{
+			if( Property->Offset+Property->GetSize()>=MAXWORD )
+				appErrorf( TEXT("%s is damaged: its parameters take %i bytes"), GetFullName(), Property->Offset+Property->GetSize() );
 			NumParms++;
 			ParmsSize = Property->Offset + Property->GetSize();
 			if( Property->PropertyFlags & CPF_ReturnParm )
