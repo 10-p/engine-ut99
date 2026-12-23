@@ -476,7 +476,7 @@ void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 	BYTE bSize = *Stack.Code++;
 
 	// Get switch expression.
-	BYTE SwitchBuffer[1024], Buffer[1024];
+	BYTE SwitchBuffer[MAX_SCRIPT_BUFFER], Buffer[MAX_SCRIPT_BUFFER];
 	appMemzero( Buffer,       sizeof(FString) );
 	appMemzero( SwitchBuffer, sizeof(FString) );
 	Stack.Step( Stack.Object, SwitchBuffer );
@@ -521,7 +521,7 @@ void UObject::execCase( FFrame& Stack, RESULT_DECL )
 	if( wNext != MAXWORD )
 	{
 		// Skip expression.
-		BYTE Buffer[1024];
+		BYTE Buffer[MAX_SCRIPT_BUFFER];
 		appMemzero( Buffer, sizeof(FString) );
 		Stack.Step( Stack.Object, Buffer );
 	}
@@ -3700,7 +3700,7 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 	else if( Function->FunctionFlags & FUNC_Native )
 	{
 		// Call native networkable function.
-		BYTE Buffer[1024];
+		BYTE Buffer[MAX_SCRIPT_BUFFER];
 		if( !ProcessRemoteFunction( Function, Buffer, &Stack ) )
 		{
 			// Call regular native function.
@@ -3779,7 +3779,7 @@ void UObject::ProcessInternal( FFrame& Stack, RESULT_DECL )
 	&&	!(ObjectFlags & SingularFlag) )
 	{
 		ObjectFlags |= SingularFlag;
-		BYTE Buffer[1024];//!!hardcoded size
+		BYTE Buffer[MAX_SCRIPT_BUFFER];
 		appMemzero( Buffer, sizeof(FString) );//!!
 #if DO_GUARD
 		if( ++Recurse > RECURSE_LIMIT )

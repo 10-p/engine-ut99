@@ -1710,6 +1710,10 @@ void UFunction::Serialize( FArchive& Ar )
 			if( Property->PropertyFlags & CPF_ReturnParm )
 				ReturnValueOffset = Property->Offset;
 		}
+
+		// A result that nobody wants, and the parameters of a native function that is called over the network, have this much room.
+		if( (ReturnValueOffset!=MAXWORD && ParmsSize-ReturnValueOffset>MAX_SCRIPT_BUFFER) || ((FunctionFlags & FUNC_Net) && (FunctionFlags & FUNC_Native) && ParmsSize>MAX_SCRIPT_BUFFER) )
+			appErrorf( TEXT("%s is damaged: its result or its parameters take %i bytes"), GetFullName(), ParmsSize );
 	}
 
 	unguard;
