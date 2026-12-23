@@ -157,6 +157,9 @@ system and the network transport at run time.
   they are edited in the ini.
 - **New connections.** A server on UDP takes 60 new connections per address and minute, then ignores that address until
   the minute is over: `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (0 or no key is 60, a negative value no limit).
+- **A player's calls.** `ServerReStartGame` starts the map again only once the match has ended for that player (the pawn
+  is in its `GameEnded` state), and `ShowPath` makes one path marker a second per player. A call at another time is
+  ignored (`DevNet` in the log).
 - **Settings from outside.** `-ini:<File>:[<Section>]:<Key>=<Value>` (`User`/`System` name the user and system inis)
   sets any config key right after the config cache loads, and the value is written into the ini.
 - **Frame cap.** `[Engine.Engine] FrameRateCap` (120; 0 or less is uncapped) when the engine sets no max tick rate;
