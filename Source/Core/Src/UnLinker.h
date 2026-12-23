@@ -175,6 +175,8 @@ struct FPackageFileSummary
 			INT GenerationCount = Sum.Generations.Num();
 			Ar << Sum.Guid << GenerationCount;
 			//!!67 had: return
+			if( Ar.IsLoading() && (GenerationCount<0 || GenerationCount>(Ar.TotalSize()-Ar.Tell())/8) )
+				Sum.Tag = GenerationCount = 0;	// Not a package.
 			if( Ar.IsLoading() )
 				Sum.Generations = TArray<FGenerationInfo>( GenerationCount );
 			for( INT i=0; i<GenerationCount; i++ )
@@ -185,6 +187,8 @@ struct FPackageFileSummary
 			INT HeritageCount, HeritageOffset;
 			Ar << HeritageCount << HeritageOffset;
 			INT Saved = Ar.Tell();
+			if( Ar.IsLoading() && (HeritageCount<0 || HeritageOffset<0 || HeritageCount>(Ar.TotalSize()-HeritageOffset)/16) )
+				Sum.Tag = HeritageCount = 0;	// Not a package.
 			if( HeritageCount )
 			{
 				Ar.Seek( HeritageOffset );
@@ -270,6 +274,51 @@ class CORE_API ULinker : public UObject
 	}
 
 	// ULinker interface.
+	// Whether what the head of a file of this size says can be right. An entry of a table has a byte at least.
+	UBOOL IsSummaryValid( INT TotalSize ) const
+	{
+		guard(ULinker::IsSummaryValid);
+		return	Summary.NameCount  >=0 && Summary.NameOffset  >=0 && Summary.NameCount  <=TotalSize-Summary.NameOffset
+			&&	Summary.ImportCount>=0 && Summary.ImportOffset>=0 && Summary.ImportCount<=TotalSize-Summary.ImportOffset
+			&&	Summary.ExportCount>=0 && Summary.ExportOffset>=0 && Summary.ExportCount<=TotalSize-Summary.ExportOffset;
+		unguard;
+	}
+	// Whether the tables refer to entries that exist, and to data inside of the file. Everything after loading them relies on it.
+	UBOOL AreTablesValid( INT TotalSize ) const
+	{
+		guard(ULinker::AreTablesValid);
+		INT i, j, Depth;
+		for( i=0; i<ImportMap.Num(); i++ )
+		{
+			const FObjectImport& I = ImportMap(i);
+			if( I.PackageIndex>0 || I.PackageIndex<-ImportMap.Num() )
+				return 0;
+			if( I.PackageIndex==0 && (I.ClassName!=NAME_Package || I.ClassPackage!=NAME_Core) )
+				return 0;	// Only packages are in nothing.
+		}
+		for( i=0; i<ExportMap.Num(); i++ )
+		{
+			const FObjectExport& E = ExportMap(i);
+			if( E.ClassIndex<-ImportMap.Num() || E.ClassIndex>ExportMap.Num() || (E.ClassIndex<0 && ImportMap(-E.ClassIndex-1).PackageIndex==0) )
+				return 0;
+			if( E.SuperIndex<-ImportMap.Num() || E.SuperIndex>ExportMap.Num() || E.PackageIndex<0 || E.PackageIndex>ExportMap.Num() )
+				return 0;
+			if( E.SerialSize<0 || (E.SerialSize>0 && (E.SerialOffset<0 || E.SerialOffset>TotalSize-E.SerialSize)) )
+				return 0;
+		}
+
+		// No object is inside of itself.
+		for( i=0; i<ImportMap.Num(); i++ )
+			for( j=ImportMap(i).PackageIndex, Depth=0; j; j=ImportMap(-j-1).PackageIndex )
+				if( ++Depth>1000 )
+					return 0;
+		for( i=0; i<ExportMap.Num(); i++ )
+			for( j=ExportMap(i).PackageIndex, Depth=0; j; j=ExportMap(j-1).PackageIndex )
+				if( ++Depth>1000 )
+					return 0;
+		return 1;
+		unguard;
+	}
 	FString GetImportFullName( INT i )
 	{
 		guard(ULinkerLoad::GetImportFullName);
@@ -376,6 +425,11 @@ class ULinkerLoad : public ULinker, public FArchive
 				throw( LocalizeError("Aborted") );
 		unguard;
 
+		guard(CheckSummary);
+		if( !IsSummaryValid( Loader->TotalSize() ) )
+			appThrowf( TEXT("The file %s is damaged"), *Filename );
+		unguard;
+
 		// Slack everything according to summary.
 		ImportMap   .Empty( Summary.ImportCount   );
 		ExportMap   .Empty( Summary.ExportCount   );
@@ -418,35 +472,9 @@ class ULinkerLoad : public ULinker, public FArchive
 		}
 		unguard;
 
-		// The tables refer to each other. Everything after this relies on that being right.
+		// Everything after this relies on the tables.
 		guard(CheckTables);
-		UBOOL Bad = 0;
-		for( INT i=0; i<ImportMap.Num(); i++ )
-			Bad |= ImportMap(i).PackageIndex>0 || ImportMap(i).PackageIndex<-ImportMap.Num();
-		for( INT i=0; i<ExportMap.Num(); i++ )
-		{
-			const FObjectExport& E = ExportMap(i);
-			Bad |= E.ClassIndex  <-ImportMap.Num() || E.ClassIndex  >ExportMap.Num();
-			Bad |= E.SuperIndex  <-ImportMap.Num() || E.SuperIndex  >ExportMap.Num();
-			Bad |= E.PackageIndex<0                || E.PackageIndex>ExportMap.Num();
-			Bad |= E.SerialSize<0 || (E.SerialSize>0 && (E.SerialOffset<0 || E.SerialOffset>Loader->TotalSize()-E.SerialSize));
-		}
-		for( INT i=0; i<ImportMap.Num() && !Bad; i++ )
-		{
-			// No object is inside of itself.
-			INT Depth=0;
-			for( INT j=ImportMap(i).PackageIndex; j && Depth<=1000; j=ImportMap(-j-1).PackageIndex )
-				Depth++;
-			Bad |= Depth>1000;
-		}
-		for( INT i=0; i<ExportMap.Num() && !Bad; i++ )
-		{
-			INT Depth=0;
-			for( INT j=ExportMap(i).PackageIndex; j && Depth<=1000; j=ExportMap(j-1).PackageIndex )
-				Depth++;
-			Bad |= Depth>1000;
-		}
-		if( Bad )
+		if( !AreTablesValid( Loader->TotalSize() ) )
 			appThrowf( TEXT("The file %s is damaged"), *Filename );
 		unguard;
 
@@ -1032,6 +1060,8 @@ private:
 	void Serialize( void* V, INT Length )
 	{
 		guard(ULinkerLoad::Serialize);
+		if( Success!=1 && Length>Loader->TotalSize()-Loader->Tell() )
+			appThrowf( TEXT("The file %s is damaged"), *Filename );	// It ends inside of its tables.
 		Loader->Serialize( V, Length );
 		unguard;
 	}
@@ -1051,7 +1081,14 @@ private:
 		guard(ULinkerLoad<<FName);
 
 		NAME_INDEX NameIndex;
-		*Loader << AR_INDEX(NameIndex);
+		if( Success!=1 )
+		{
+			// In the tables. This way the end of the file is noticed.
+			*this << AR_INDEX(NameIndex);
+			if( !NameMap.IsValidIndex(NameIndex) )
+				appThrowf( TEXT("The file %s is damaged"), *Filename );
+		}
+		else *Loader << AR_INDEX(NameIndex);
 
 		if( !NameMap.IsValidIndex(NameIndex) )
 			appErrorf( TEXT("Bad name index %i/%i"), NameIndex, NameMap.Num() );	
