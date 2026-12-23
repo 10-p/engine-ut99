@@ -1698,8 +1698,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			// Attempt to load the map.
 			FString Error;
 			guard(AttemptLoadPending);
-			LoadMap( GPendingLevel->URL, GPendingLevel, NULL, Error );
-			if( Error!=TEXT("") )
+			if( !LoadMap( GPendingLevel->URL, GPendingLevel, NULL, Error ) || Error!=TEXT("") )
 			{
 				SetProgress( LocalizeError("ConnectionFailed"), *Error, 4.0 );
 			}

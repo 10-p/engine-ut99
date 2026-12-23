@@ -41,7 +41,7 @@
         {
             TCHAR Text[4096];
 			GET_VARARGS( Text, ARRAY_COUNT(Text), Message );
-            debugf( NAME_Log, Text );
+            debugf( NAME_Log, TEXT("%s"), Text );
         }
     }
     static inline void CDECL DebugVector(const TCHAR *Text, const FVector & Vector )
