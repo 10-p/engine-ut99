@@ -429,6 +429,12 @@ void ANavigationPoint::execdescribeSpec( FFrame& Stack, RESULT_DECL )
 	P_GET_INT_REF(distance);
 	P_FINISH;
 
+	if( !GetLevel()->ReachSpecs.IsValidIndex(iSpec) )
+	{
+		*Start = NULL;
+		*End   = NULL;
+		return;
+	}
 	FReachSpec spec = GetLevel()->ReachSpecs(iSpec);
 	*Start          = spec.Start;
 	*End            = spec.End;
