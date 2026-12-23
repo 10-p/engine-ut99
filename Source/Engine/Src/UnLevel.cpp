@@ -518,12 +518,12 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		FString Temp;
 		if( ParseToken( Cmd, Temp, 0 ) )
 		{
-			if( !appIsGamePath( *Temp ) )
+			FURL URL(NULL, *Temp, TRAVEL_Absolute);
+			if( !appIsGamePath( *Temp ) || !appIsGamePath( *URL.Map ) )
 			{
 				Ar.Logf( TEXT("%s is outside of the game's folders"), *Temp );
 				return 1;
 			}
-			FURL URL(NULL, *Temp, TRAVEL_Absolute);
 			if( URL.Map.Right(4)!=TEXT(".dem") )
 				URL.Map += TEXT(".dem");
 			debugf( TEXT("Attempting to play demo %s"), *URL.Map );
