@@ -143,7 +143,7 @@ enum {CACHE_LINE_SIZE   = 32}; // Cache line size.
 {	\
 	va_list ArgPtr;	\
 	va_start( ArgPtr, fmt );	\
-	vsprintf( msg, fmt, ArgPtr );	\
+	vsnprintf( msg, len, fmt, ArgPtr );	\
 	va_end( ArgPtr );	\
 }
 
@@ -151,7 +151,7 @@ enum {CACHE_LINE_SIZE   = 32}; // Cache line size.
 {	\
 	va_list ArgPtr;	\
 	va_start( ArgPtr, fmt );	\
-	result = vsprintf( msg, fmt, ArgPtr );	\
+	result = vsnprintf( msg, len, fmt, ArgPtr );	\
 	va_end( ArgPtr );	\
 }
 

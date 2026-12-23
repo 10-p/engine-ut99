@@ -2164,7 +2164,7 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	if( (SystemIni||UserIni) && appStrlen(InName)<1024 && appStrchr(InName,'.') )
 	{
 		// Get .ini key and section.
-		TCHAR Section[256];
+		TCHAR Section[1024];
 		appStrcpy( Section, InName+4 );
 		TCHAR* Key = Section;
 		while( appStrchr(Key,'.') )
@@ -2186,9 +2186,11 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	// Handle specified packages.
 	while( appStrchr(InName,'.') )
 	{
-		TCHAR PartialName[256];
-		appStrcpy( PartialName, InName );
-		*appStrchr( PartialName, '.' ) = 0;
+		TCHAR PartialName[NAME_SIZE];
+		INT Length = appStrchr(InName,'.') - InName;
+		if( Length>=NAME_SIZE )
+			return 0;
+		appStrncpy( PartialName, InName, Length+1 );
 		if( Create )
 		{
 			InPackage = CreatePackage( InPackage, PartialName );

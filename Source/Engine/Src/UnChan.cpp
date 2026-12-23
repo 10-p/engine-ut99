@@ -785,6 +785,13 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			BYTE Element=0;
 			if( It->ArrayDim != 1 )
 				Bunch << Element;
+			if( Element>=It->ArrayDim )
+			{
+				// No such element: nothing after it in this bunch can be trusted.
+				debugf( NAME_DevNet, TEXT("Received %s[%i] of %i"), It->GetName(), Element, It->ArrayDim );
+				FieldCache = NULL;
+				break;
+			}
 
 			// Pointer to destiation.
 			BYTE* DestActor  = (BYTE*)Actor;

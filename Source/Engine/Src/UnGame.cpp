@@ -51,18 +51,10 @@ void UGameEngine::UpdateConnectingMessage()
 		APlayerPawn* Actor = Client->Viewports(0)->Actor;
 		if( Actor->ProgressTimeOut<Actor->Level->TimeSeconds )
 		{
-			TCHAR Msg1[256], Msg2[256];
 			if( GPendingLevel->DemoRecDriver )
-			{
-				appSprintf( Msg1, TEXT("") );
-				appSprintf( Msg2, *GPendingLevel->URL.Map );
-			}
+				SetProgress( TEXT(""), *GPendingLevel->URL.Map, 60.0 );
 			else
-			{
-				appSprintf( Msg1, LocalizeProgress("ConnectingText") );
-				appSprintf( Msg2, LocalizeProgress("ConnectingURL"), *GPendingLevel->URL.Host, *GPendingLevel->URL.Map );
-			}
-			SetProgress( Msg1, Msg2, 60.0 );
+				SetProgress( LocalizeProgress("ConnectingText"), *FString::Printf( LocalizeProgress("ConnectingURL"), *GPendingLevel->URL.Host, *GPendingLevel->URL.Map ), 60.0 );
 		}
 	}
 	unguard;
@@ -569,9 +561,9 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		guard(PopURL);
 		if( GLevel && GLevel->GetLevelInfo()->HubStackLevel>0 )
 		{
-			TCHAR Filename[256], SavedPortal[256];
+			TCHAR Filename[256];
+			FString SavedPortal = URL.Portal;
 			appSprintf( Filename, TEXT("%s") PATH_SEPARATOR TEXT("Game%i.usa"), *GSys->SavePath, GLevel->GetLevelInfo()->HubStackLevel-1 );
-			appStrcpy( SavedPortal, *URL.Portal );
 			// As in the load branch below, the "../Save/GameN.usa" path must not be parsed as URL text: carry the
 			// base's options with TRAVEL_Partial (which drops the "pop"/push/peer ops), then set the path on Map.
 			FURL PopURL( &URL, TEXT(""), TRAVEL_Partial );
@@ -1000,14 +992,14 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	GLevel->UpdateTime(Info);
 
 	// Init the game info.
-	TCHAR Options[1024]=TEXT("");
+	FString Options;
 	TCHAR GameClassName[256]=TEXT("");
 	FString Error=TEXT("");
 	guard(InitGameInfo);
 	for( INT i=0; i<URL.Op.Num(); i++ )
 	{
-		appStrcat( Options, TEXT("?") );
-		appStrcat( Options, *URL.Op(i) );
+		Options += TEXT("?");
+		Options += URL.Op(i);
 		Parse( *URL.Op(i), TEXT("GAME="), GameClassName, ARRAY_COUNT(GameClassName) );
 	}
 	if( GLevel->IsServer() && !Info->Game )

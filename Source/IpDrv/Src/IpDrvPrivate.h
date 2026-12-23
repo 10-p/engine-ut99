@@ -113,7 +113,7 @@ public:
 	FResolveInfo( const TCHAR* InHostName )
 	{	
 		debugf( TEXT("Resolving %s..."), InHostName );
-		appStrcpy( HostName, InHostName );
+		appStrncpy( HostName, InHostName, ARRAY_COUNT(HostName) );
 		*Error = 0;
 
 // Keyed on the platform, not the compiler: a Win32 thread on Windows, a pthread elsewhere.

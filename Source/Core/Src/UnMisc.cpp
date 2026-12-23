@@ -206,16 +206,19 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 	Ar << AR_INDEX(SaveNum);
 	if( Ar.IsLoading() )
 	{
-		A.ArrayMax = A.ArrayNum = Abs(SaveNum);
-		A.Realloc( sizeof(TCHAR) );
+		// The length may come from another machine: the text grows with the characters that arrive, and ends in a zero.
+		INT Num = Abs(SaveNum);
+		((TArray<TCHAR>&)A).Empty( Clamp(Num,0,4096) );
 		if( SaveNum>=0 )
-			for( INT i=0; i<A.Num(); i++ )
-				{ANSICHAR ACh; Ar << *(BYTE*)&ACh; A(i)=FromAnsi(ACh);}
+			for( INT i=0; i<Num && !Ar.IsError(); i++ )
+				{ANSICHAR ACh; Ar << *(BYTE*)&ACh; A.AddItem( FromAnsi(ACh) );}
 		else
-			for( INT i=0; i<A.Num(); i++ )
-				{UNICHAR UCh; Ar << UCh; A(i)=FromUnicode(UCh);}
-		if( Ar.IsLoading() && A.Num()==1 )
+			for( INT i=0; i<Num && !Ar.IsError(); i++ )
+				{UNICHAR UCh; Ar << UCh; A.AddItem( FromUnicode(UCh) );}
+		if( Ar.IsError() || A.Num()<=1 )
 			A.Empty();
+		else
+			A( A.Num()-1 ) = 0;
 	}
 	else
 	{
@@ -1672,6 +1675,10 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
 	guard(appFindPackageFile);
 	TCHAR Temp[256];
 
+	// Callers' results hold as many characters as Temp.
+	if( appStrlen(In)>=ARRAY_COUNT(Temp) )
+		return 0;
+
 	// Don't return it if it's a library.
 	if( appStrlen(In)>appStrlen(DLLEXT) && appStricmp( In + appStrlen(In)-appStrlen(DLLEXT), DLLEXT )==0 )
 		return 0;
@@ -1716,6 +1723,9 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
 				appStrcat( Temp, PATH_SEPARATOR );
 				Ext = *GSys->CacheExt;
 			}
+			// The result has room for as many characters as Temp.
+			if( appStrlen(Temp)+Max(appStrlen(In),32)+appStrlen(UObject::GetLanguage())+(Ext ? appStrlen(Ext) : 0)+2>=ARRAY_COUNT(Temp) )
+				continue;
 			for( INT j=0; j<International+1; j++ )
 			{
 				appStrcpy( Out, Temp );
