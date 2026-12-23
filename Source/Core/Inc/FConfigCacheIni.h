@@ -69,6 +69,14 @@ public:
 		}
 		unguard;
 	}
+	// A name or value ends at its first line break: what follows would be read back as other settings.
+	static INT LineLen( const TCHAR* Str )
+	{
+		INT Len = 0;
+		while( Str[Len] && Str[Len]!='\r' && Str[Len]!='\n' )
+			Len++;
+		return Len;
+	}
 	UBOOL Write( const TCHAR* Filename )
 	{
 		guard(FConfigFile::Write);
@@ -78,9 +86,9 @@ public:
 		FString Text;
 		for( TIterator It(*this); It; ++It )
 		{
-			Text += FString::Printf( TEXT("[%s]\r\n"), *It.Key() );
+			Text += FString::Printf( TEXT("[%.*s]\r\n"), LineLen(*It.Key()), *It.Key() );
 			for( FConfigSection::TIterator It2(It.Value()); It2; ++It2 )
-				Text += FString::Printf( TEXT("%s=%s\r\n"), *It2.Key(), *It2.Value() );
+				Text += FString::Printf( TEXT("%.*s=%.*s\r\n"), LineLen(*It2.Key()), *It2.Key(), LineLen(*It2.Value()), *It2.Value() );
 			Text += FString::Printf( TEXT("\r\n") );
 		}
 		return appSaveStringToFile( Text, Filename );
