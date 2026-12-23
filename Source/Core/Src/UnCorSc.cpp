@@ -3477,6 +3477,17 @@ IMPLEMENT_FUNCTION( UObject, 118, execDisable );
 // Property text //
 ///////////////////
 
+//
+// Whether an object is a UDP link: a server's status queries come in through one, from anybody.
+//
+static UBOOL IsUdpLink( UObject* Object )
+{
+	for( UClass* Test=Object ? Object->GetClass() : NULL; Test; Test=Test->GetSuperClass() )
+		if( appStricmp( Test->GetName(), TEXT("UdpLink") )==0 )
+			return 1;
+	return 0;
+}
+
 void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(UObject::execGetPropertyText);
@@ -3484,7 +3495,10 @@ void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(PropName);
 	P_FINISH;
 
+	// A status query names the property it wants. The game's script would give out the passwords that players typed.
 	UProperty* Property=FindField<UProperty>( Class, *PropName );
+	if( Property && PropName.Caps().InStr(TEXT("PASSWORD"))!=INDEX_NONE && IsUdpLink(Stack.Object) )
+		Property = NULL;
 	if( Property && (Property->GetFlags() & RF_Public) )
 	{
 		FString Temp;
