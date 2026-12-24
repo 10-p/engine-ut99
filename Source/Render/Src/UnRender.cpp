@@ -2280,7 +2280,7 @@ void URender::OccludeBsp( FSceneNode* Frame )
 						0,
 						SkyZone->Region.ZoneNumber,
 						Frame->Mirror,
-						Frame->NearClip,
+						FPlane(0,0,0,0),	// The sky is elsewhere: the plane of a mirror or warp zone must not cut it.
 						Coords,
 						Toggle ? NULL : &Bounds
 					);

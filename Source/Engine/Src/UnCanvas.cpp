@@ -842,7 +842,7 @@ void UCanvas::execDrawPortal( FFrame& Stack, RESULT_DECL )
 	NewNode->ComputeRenderSize();
 
 	if( ClearZ )
-		GRenderDevice->ClearZ( NewNode );
+		Viewport->RenDev->ClearZ( NewNode );
 
 	Render->DrawWorld( NewNode );
 	Render->FinishMasterFrame();

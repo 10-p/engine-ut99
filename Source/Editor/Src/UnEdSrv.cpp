@@ -433,7 +433,7 @@ UBOOL UEditorEngine::SafeExec( const TCHAR* InStr, FOutputDevice& Ar )
 			{
 				Parse( Str, TEXT("RATE="), Seq.Rate );
 				Parse( Str, TEXT("GROUP="), Seq.Group );
-				for( INT i=0; i<Mesh->AnimSeqs.Num(); i++ )
+				for( i=0; i<Mesh->AnimSeqs.Num(); i++ )
 					if( Mesh->AnimSeqs(i).Name==Seq.Name )
 						break;
 				if( i<Mesh->AnimSeqs.Num() )
@@ -1114,7 +1114,7 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 				if( Level->Model->Polys ) Level->Model->Polys->SetFlags( RF_Transactional );
 				for( TObjectIterator<AActor> It; It; ++It )
 				{
-					for( INT i=0; i<Level->Actors.Num(); i++ )
+					for( i=0; i<Level->Actors.Num(); i++ )
 						if( *It==Level->Actors(i) )
 							break;
 					if( i==Level->Actors.Num() )
@@ -2286,7 +2286,7 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 			}
 
 			// Find playerstart.
-			for( INT i=0; i<Level->Actors.Num(); i++ )
+			for( i=0; i<Level->Actors.Num(); i++ )
 				if( Cast<APlayerStart>(Level->Actors(i)) )
 					break;
 			if( i == Level->Actors.Num() )
