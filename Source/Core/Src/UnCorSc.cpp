@@ -3609,7 +3609,7 @@ IMPLEMENT_FUNCTION( UObject, 118, execDisable );
 ///////////////////
 
 //
-// Whether an object is a UDP link: a server's status queries come in through one, from anybody.
+// Whether an object is a UDP link, the kind that answers a server's status queries.
 //
 static UBOOL IsUdpLink( UObject* Object )
 {
@@ -3626,7 +3626,7 @@ void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(PropName);
 	P_FINISH;
 
-	// A status query names the property it wants. The game's script would give out the passwords that players typed.
+	// A status query reads no password.
 	UProperty* Property=FindField<UProperty>( Class, *PropName );
 	if( Property && PropName.Caps().InStr(TEXT("PASSWORD"))!=INDEX_NONE && IsUdpLink(Stack.Object) )
 		Property = NULL;
