@@ -190,6 +190,18 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 	TArray<FRecentlyClosed> RecentlyClosed;	// v436
 	UBOOL		OverrideBufferAllocation;	// v436 config
 
+	// New connections per address: how many one may open in a minute (0 is the default, a negative value no limit),
+	// and the addresses that opened one in the last minute.
+	enum {DEFAULT_CONN_PER_IP_PER_MINUTE=60};
+	struct FRecentAddr
+	{
+		in_addr	Addr;
+		DOUBLE	StartTime;
+		INT		Count;
+	};
+	INT					MaxConnPerIPPerMinute;
+	TArray<FRecentAddr>	RecentAddrs;
+
 	// Constructor.
 	UTcpNetDriver()
 	{}
@@ -197,6 +209,44 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 	{
 		guard(UTcpNetDriver::StaticConstructor);
 		new(GetClass(),TEXT("OverrideBufferAllocation"),RF_Public)UBoolProperty(CPP_PROPERTY(OverrideBufferAllocation), TEXT("Client"), CPF_Config );
+		new(GetClass(),TEXT("MaxConnPerIPPerMinute"),RF_Public)UIntProperty(CPP_PROPERTY(MaxConnPerIPPerMinute),TEXT("Client"),CPF_Config);
+		MaxConnPerIPPerMinute = DEFAULT_CONN_PER_IP_PER_MINUTE;
+		unguard;
+	}
+
+	// Whether an address may open one more connection; a refusal is logged once per address and minute. With Opened it
+	// has, and is counted.
+	UBOOL AcceptAddr( sockaddr_in& FromAddr, UBOOL Opened )
+	{
+		guard(UTcpNetDriver::AcceptAddr);
+		INT Limit = MaxConnPerIPPerMinute ? MaxConnPerIPPerMinute : DEFAULT_CONN_PER_IP_PER_MINUTE;
+		if( Limit<0 )
+			return 1;
+		FRecentAddr* Found = NULL;
+		for( INT i=RecentAddrs.Num()-1; i>=0; i-- )
+			if( Time-RecentAddrs(i).StartTime>=60.0 )
+				RecentAddrs.Remove( i );
+		for( INT i=0; i<RecentAddrs.Num() && !Found; i++ )
+			if( RecentAddrs(i).Addr.s_addr==FromAddr.sin_addr.s_addr )
+				Found = &RecentAddrs(i);
+		if( !Found )
+		{
+			Found            = &RecentAddrs( RecentAddrs.Add() );
+			Found->Addr      = FromAddr.sin_addr;
+			Found->StartTime = Time;
+			Found->Count     = 0;
+		}
+		if( Found->Count<Limit )
+		{
+			Found->Count += Opened;
+			return 1;
+		}
+		if( Found->Count==Limit )
+		{
+			Found->Count++;
+			debugf( NAME_DevNet, TEXT("%s opened %i connections in a minute; ignoring new ones"), *IpString(FromAddr.sin_addr), Limit );
+		}
+		return 0;
 		unguard;
 	}
 
@@ -285,8 +335,9 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 				if( IpMatches( ((UTcpipConnection*)ClientConnections(i))->RemoteAddr, FromAddr ) )
 					Connection = (UTcpipConnection*)ClientConnections(i);
 
-			if( !Connection && !RecentlyClosedPeer(FromAddr) && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept )
+			if( !Connection && !RecentlyClosedPeer(FromAddr) && AcceptAddr(FromAddr,0) && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept )
 			{
+				AcceptAddr( FromAddr, 1 );
 				Connection = new UTcpipConnection( Socket, this, FromAddr, USOCK_Open, 0, FURL() );
 				Connection->URL.Host = IpString(FromAddr.sin_addr);
 				Notify->NotifyAcceptedConnection( Connection );
@@ -334,8 +385,9 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 
 			// If we didn't find a client connection, maybe create a new one.
 			// v436: not for a straggler from a connection that just closed.
-			if( !Connection && !RecentlyClosedPeer(FromAddr) && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept )
+			if( !Connection && !RecentlyClosedPeer(FromAddr) && AcceptAddr(FromAddr,0) && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept )
 			{
+				AcceptAddr( FromAddr, 1 );
 				Connection = new UTcpipConnection( Socket, this, FromAddr, USOCK_Open, 0, FURL() );
 				Connection->URL.Host = IpString(FromAddr.sin_addr);
 				Notify->NotifyAcceptedConnection( Connection );

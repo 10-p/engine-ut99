@@ -115,6 +115,13 @@ public:
 		debugf( TEXT("Resolving %s..."), InHostName );
 		appStrncpy( HostName, InHostName, ARRAY_COUNT(HostName) );
 		*Error = 0;
+		if( appStrlen(InHostName) >= ARRAY_COUNT(HostName) )
+		{
+			// Longer than a host name can be: failed, without asking the resolver.
+			appSprintf( Error, TEXT("Can't find host %s"), HostName );
+			ThreadId = 0;
+			return;
+		}
 
 // Keyed on the platform, not the compiler: a Win32 thread on Windows, a pthread elsewhere.
 #ifdef PLATFORM_WIN32

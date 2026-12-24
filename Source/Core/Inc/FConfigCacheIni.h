@@ -78,8 +78,11 @@ public:
 		FString Text;
 		for( TIterator It(*this); It; ++It )
 		{
+			// A section named over two lines would be read back as another one.
+			if( It.Key().InStr(TEXT("\n"))!=INDEX_NONE || It.Key().InStr(TEXT("\r"))!=INDEX_NONE )
+				continue;
 			Text += TEXT("[");
-			Text += OneLine( It.Key() );
+			Text += It.Key();
 			Text += TEXT("]\r\n");
 			for( FConfigSection::TIterator It2(It.Value()); It2; ++It2 )
 			{
@@ -202,7 +205,7 @@ public:
 		TCHAR* End = Result;
 		// Whole "key=value" entries while they fit, with the final terminator.
 		for( FConfigSection::TIterator It(*Sec); It && End-Result+It.Key().Len()+1+It.Value().Len()+1<Size; ++It )
-			End += appSprintf( End, TEXT("%s=%s"), *It.Key(), *It.Value() ) + 1;
+			End += appSnprintf( End, Size-(End-Result), TEXT("%s=%s"), *It.Key(), *It.Value() ) + 1;
 		*End++ = 0;
 		return 1;
 		unguard;

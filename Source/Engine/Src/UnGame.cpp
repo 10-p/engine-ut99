@@ -445,7 +445,8 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	else if( ParseCommand( &Str, TEXT("GSPYLITE") ) )
 	{
 		FString Error;
-		appLaunchURL( TEXT("GSpyLite.exe"), TEXT(""), &Error );
+		if( !appServerScript() )
+			appLaunchURL( TEXT("GSpyLite.exe"), TEXT(""), &Error );
 		return 1;
 	}
 	else if( ParseCommand( &Str, TEXT("OBJCLEAN") ) )
@@ -661,6 +662,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		}
 		NotifyLevelChange();
 		GLevel = GEntry;
+		GIsRemoteClient = 0;
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
 		check(Client && Client->Viewports.Num());
 		MatchViewportsToActors( Client, GLevel, URL );
@@ -1007,7 +1009,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		// Setup network package info.
 		PackageMap->Compute();
 		for( INT i=0; i<PackageMap->List.Num(); i++ )
-			if( Pending->NetDriver && PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )	// a demo has none
+			if( Pending && Pending->NetDriver && PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )	// a demo has none
 				Pending->NetDriver->ServerConnection->Logf( TEXT("HAVE GUID=%s GEN=%i"), PackageMap->List(i).Guid.String(), PackageMap->List(i).LocalGeneration );
 	}
 
@@ -1036,6 +1038,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Handle pending level.
 	guard(ActivatePending);
+	GIsRemoteClient = Pending && Pending->NetDriver;
 	if( Pending )
 	{
 		check(Pending==GPendingLevel);

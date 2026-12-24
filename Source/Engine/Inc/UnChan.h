@@ -111,6 +111,7 @@ class ENGINE_API UActorChannel : public UChannel
 	UClass* ActorClass;		// Class of the actor.
 	DOUBLE	RelevantTime;	// Last time this actor was relevant to client.
 	DOUBLE	LastUpdateTime;	// Last time this actor was replicated.
+	DOUBLE	NextMarkerTime;	// From when a path marker the client asks for is made.
 	UBOOL   SpawnAcked;	    // Whether spawn has been acknowledged.
 	INT		NumReps;		// Number of times the actor has been replicated (passed to GetOptimizedRepList).
 	TArray<BYTE> Recent;	// Most recently sent values.
@@ -143,6 +144,7 @@ class ENGINE_API UActorChannel : public UChannel
 	void ReplicateActor();
 	void SetChannelActor( AActor* InActor );
 	void LoseActor();
+	UBOOL AcceptsCall( FName Message );
 };
 
 /*-----------------------------------------------------------------------------

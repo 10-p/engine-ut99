@@ -30,10 +30,24 @@ static void StartBatcher( const TCHAR* Program, const TCHAR* Parms )
 	unguard;
 }
 
+// Script of a remote server may neither write files nor start programs. Refusals are logged once.
+static UBOOL RefusedOnClient()
+{
+	static UBOOL Logged=0;
+	if( appServerScript() && !Logged )
+	{
+		debugf( TEXT("Stat log files and programs are not available while playing on a server, or after one has sent a package") );
+		Logged = 1;
+	}
+	return appServerScript();
+}
+
 void AStatLog::execExecuteLocalLogBatcher( FFrame& Stack, RESULT_DECL )
 {
 	guard(AStatLog::execExecuteLocalLogBatcher);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	if( Level->Game )
 		StartBatcher( *LocalBatcherURL, *Level->Game->LocalLogFileName );
@@ -45,6 +59,8 @@ void AStatLog::execExecuteSilentLogBatcher( FFrame& Stack, RESULT_DECL )
 {
 	guard(AStatLog::execExecuteSilentLogBatcher);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	if( Level->Game )
 		StartBatcher( *LocalBatcherURL, *FString::Printf( TEXT("-b false %s"), *Level->Game->LocalLogFileName ) );
@@ -56,6 +72,8 @@ void AStatLog::execBatchLocal( FFrame& Stack, RESULT_DECL )
 {
 	guard(AStatLog::execBatchLocal);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	AStatLog* Default = (AStatLog*)GetClass()->GetDefaultObject();
 	StartBatcher( *Default->LocalBatcherURL, *Default->LocalLogDir );
@@ -67,6 +85,8 @@ void AStatLog::execBrowseRelativeLocalURL( FFrame& Stack, RESULT_DECL )
 	guard(AStatLog::execBrowseRelativeLocalURL);
 	P_GET_STR(URL);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	// The pages of the statistics program, and nothing else.
 	FString Path;
@@ -85,6 +105,8 @@ void AStatLog::execExecuteWorldLogBatcher( FFrame& Stack, RESULT_DECL )
 {
 	guard(AStatLog::execExecuteWorldLogBatcher);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	StartBatcher( *WorldBatcherURL, *WorldBatcherParams );
 
@@ -268,6 +290,8 @@ void AStatLogFile::execOpenLog( FFrame& Stack, RESULT_DECL )
 {
 	guard(AStatLogFile::execOpenLog);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	GFileManager->MakeDirectory( TEXT("..") PATH_SEPARATOR TEXT("Logs") );
 	PTRINT File = LogAr, Checksum = Context;
@@ -290,6 +314,8 @@ void AStatLogFile::execCloseLog( FFrame& Stack, RESULT_DECL )
 {
 	guard(AStatLogFile::execCloseLog);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	PTRINT File = LogAr, Checksum = Context;
 	CloseLog( File, Checksum );
@@ -306,6 +332,8 @@ void AStatLogFile::execWatermark( FFrame& Stack, RESULT_DECL )
 	guard(AStatLogFile::execWatermark);
 	P_GET_STR(EventString);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	// Update the context...
 	if( !OpenContext(Context) )
@@ -321,6 +349,8 @@ void AStatLogFile::execGetChecksum( FFrame& Stack, RESULT_DECL )
 	guard(AStatLogFile::execGetChecksum);
 	P_GET_STR_REF(Checksum);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	if( !OpenContext(Context) )
 		return;
@@ -360,6 +390,8 @@ void AStatLogFile::execFileFlush( FFrame& Stack, RESULT_DECL )
 {
 	guard(AStatLogFile::execFileFlush);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	if( OpenLog(LogAr) )
 		((FArchive*)LogAr)->Flush();
@@ -372,6 +404,8 @@ void AStatLogFile::execFileLog( FFrame& Stack, RESULT_DECL )
 	guard(AStatLogFile::execFileLog);
 	P_GET_STR(EventString);
 	P_FINISH;
+	if( RefusedOnClient() )
+		return;
 
 	#if _MSC_VER
 	FString LogString = EventString + TEXT("\r\n");

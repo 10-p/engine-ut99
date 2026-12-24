@@ -258,8 +258,8 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 		}
 		if( NumInRec>=RELIABLE_BUFFER )
 		{
-			// The other side sends no more than this before it waits: it does not follow the protocol.
-			debugf( NAME_DevNet, TEXT("Channel %i has too many waiting bunches"), ChIndex );
+			// More bunches wait than a peer can have in flight.
+			debugf( NAME_DevNet, TEXT("Channel %i has too many bunches out of order; closing the connection"), ChIndex );
 			Connection->State = USOCK_Closed;
 			return;
 		}
@@ -267,7 +267,6 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 		New->Next     = *InPtr;
 		*InPtr        = New;
 		NumInRec++;
-		check(NumInRec<=RELIABLE_BUFFER);
 		AssertInSequenced();
 		unguard;
 	}
@@ -493,6 +492,8 @@ void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 		if( Bunch.IsError() )
 			break;
 		Connection->Driver->Notify->NotifyReceivedText( Connection, *Text );
+		if( Connection->State==USOCK_Closed )
+			break;
 	}
 	unguard;
 }
@@ -550,6 +551,28 @@ void UActorChannel::Init( UNetConnection* InConnection, INT InChannelIndex, INT 
 	RelevantTime	= Connection->Driver->Time;
 	LastUpdateTime	= Connection->Driver->Time - Connection->Driver->SpawnPrioritySeconds;
 	NumReps			= 0;
+	unguard;
+}
+
+//
+// Whether the server takes a client's call now: a new start of the map once the match has ended for that player
+// (the script only has the client check it), and one path marker a second.
+//
+UBOOL UActorChannel::AcceptsCall( FName Message )
+{
+	guard(UActorChannel::AcceptsCall);
+	if( appStricmp(*Message,TEXT("ServerReStartGame"))==0 )
+	{
+		FStateFrame* Frame = Actor->GetStateFrame();
+		return Frame && Frame->StateNode && appStricmp(Frame->StateNode->GetName(),TEXT("GameEnded"))==0;
+	}
+	if( appStricmp(*Message,TEXT("ShowPath"))==0 )
+	{
+		if( Connection->Driver->Time < NextMarkerTime )
+			return 0;
+		NextMarkerTime = Connection->Driver->Time + 1.0;
+	}
+	return 1;
 	unguard;
 }
 
@@ -739,6 +762,13 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		UObject* Object;
 		Bunch << Object;
 		AActor* InActor = Cast<AActor>( Object );
+		if( InActor && ((!InActor->bStatic && !InActor->bNoDelete) || InActor->GetLevel()!=Level) )
+		{
+			// A server names only the level's own lasting actors; others it describes by their class.
+			GWarn->Logf(TEXT("Received invalid actor %s"),InActor->GetFullName());
+			Broken = 1;
+			return;
+		}
 		if( InActor==NULL )
 		{
 			// Transient actor.
@@ -815,10 +845,11 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			BYTE Element=0;
 			if( It->ArrayDim != 1 )
 				Bunch << Element;
-			if( Element>=It->ArrayDim )
+			if( Element >= It->ArrayDim )
 			{
-				// No such element: nothing after it in this bunch can be trusted.
-				debugf( NAME_DevNet, TEXT("Received %s[%i] of %i"), It->GetName(), Element, It->ArrayDim );
+				// The property has no such element: a bad actor bunch.
+				debugf( NAME_DevNet, TEXT("Received element %i of %s[%i] in %s"), Element, It->GetName(), It->ArrayDim, Actor->GetFullName() );
+				Broken     = 1;
 				FieldCache = NULL;
 				break;
 			}
@@ -881,6 +912,11 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		}
 		unguard;
 
+		// An owner chain that comes back to the actor would never end.
+		for( AActor* Top=Actor->Owner; Top; Top=Top->Owner )
+			if( Top==Actor )
+				{Actor->Owner = NULL; break;}
+
 		// Process important changed properties. They can lead to the end of the actor, as a call can.
 		Actor->PostNetReceive();
 		if( !Actor )
@@ -918,6 +954,11 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 					debugf( NAME_DevNet, TEXT("Received unwanted function %s in %s"), *Message, Actor->GetFullName() );
 					Ignore = 1;
 				}
+				else if( !AcceptsCall(Message) )
+				{
+					debugf( NAME_DevNet, TEXT("Ignored %s in %s: not now"), *Message, Actor->GetFullName() );
+					Ignore = 1;
+				}
 				unguard;
 			}
 			debugfSlow( NAME_DevNetTraffic, TEXT("      Received RPC: %s"), *Message );
@@ -944,6 +985,7 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				if( Destruct->Offset < Function->ParmsSize )
 					Destruct->DestroyValue( Parms + Destruct->Offset );}
 			Mark.Pop();
+			// The call may have destroyed the actor, which took it from this channel.
 			if( !Actor )
 				return;
 
