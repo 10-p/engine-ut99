@@ -23,7 +23,7 @@ Revision history:
 static void SerializeDemoTime( FArchive& Ar, DOUBLE& Time )
 {
 	QWORD Packed = 0;
-	if( Ar.IsSaving() )
+	if( !Ar.IsLoading() )	// A file writer does not call itself saving.
 	{
 		FLOAT F = (FLOAT)Time;
 		DWORD B;
