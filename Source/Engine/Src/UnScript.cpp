@@ -10,6 +10,7 @@ Revision history:
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "FConfigCacheIni.h"
 #include "UnRender.h"
 #include "UnNet.h"
 
@@ -986,10 +987,17 @@ void AActor::execLinkSkelAnim( FFrame& Stack, RESULT_DECL )
 	unguardexec;
 }
 
-// v436 Actor natives over the download cache's cache.ini (which UDownload::DownloadDone writes).
-// They exist so v436 Actor binds; neither is implemented: GetCacheEntry finds no entry and
-// MoveCacheEntry moves nothing.
+// The files in the download cache. Its cache.ini has their names by their GUIDs (UDownload::DownloadDone); the name of a
+// file that was moved out of the cache is empty.
+static TMultiMap<FString,FString>* GetCacheEntries( FConfigCacheIni& Config, FString& Ini )
+{
+	guard(GetCacheEntries);
+	Ini = GSys->CachePath + PATH_SEPARATOR + TEXT("cache.ini");
+	return Config.GetSectionPrivate( TEXT("Cache"), 0, 1, *Ini );
+	unguard;
+}
 
+// The GUID and the name of a file, counted from 0.
 void AActor::execGetCacheEntry( FFrame& Stack, RESULT_DECL )
 {
 	guard(AActor::execGetCacheEntry);
@@ -997,19 +1005,69 @@ void AActor::execGetCacheEntry( FFrame& Stack, RESULT_DECL )
 	P_GET_STR_REF(GUID);
 	P_GET_STR_REF(Filename);
 	P_FINISH;
-	// Not implemented: no entry.
+
+	*GUID     = TEXT("");
+	*Filename = TEXT("");
 	*(DWORD*)Result = 0;
+	FConfigCacheIni Config;
+	FString Ini;
+	TMultiMap<FString,FString>* Entries = GetCacheEntries( Config, Ini );
+	if( Entries && Num>=0 )
+		for( TMultiMap<FString,FString>::TIterator It(*Entries); It; ++It )
+			if( It.Value()!=TEXT("") && Num--==0 )
+			{
+				*GUID     = It.Key();
+				*Filename = It.Value();
+				*(DWORD*)Result = 1;
+				break;
+			}
 	unguardexec;
 }
 
+// Moves a file to the folder of Paths for its type, under its own or a new name.
 void AActor::execMoveCacheEntry( FFrame& Stack, RESULT_DECL )
 {
 	guard(AActor::execMoveCacheEntry);
 	P_GET_STR(GUID);
 	P_GET_STR_OPTX(NewFilename,TEXT(""));
 	P_FINISH;
-	// Not implemented: nothing moved.
+
 	*(DWORD*)Result = 0;
+	FConfigCacheIni Config;
+	FString Ini, Entry, Name;
+	TMultiMap<FString,FString>* Entries = GetCacheEntries( Config, Ini );
+	if( Entries )
+		for( TMultiMap<FString,FString>::TIterator It(*Entries); It; ++It )
+			if( It.Key()==GUID && It.Value()!=TEXT("") )
+			{
+				Entry = It.Key();
+				Name  = appFileNameOnly( NewFilename!=TEXT("") ? *NewFilename : *It.Value() );
+				break;
+			}
+	for( INT i=0; i<GSys->Paths.Num() && Entry!=TEXT(""); i++ )
+	{
+		const FString& Path = GSys->Paths(i);
+		const INT      Star = Path.InStr( TEXT("*") );
+		const FString  Ext  = Star!=INDEX_NONE ? Path.Mid( Star+1 ) : FString();
+		if( Ext.Len()<2 || Name.Len()<=Ext.Len() || Name.Right( Ext.Len() )!=Ext )
+			continue;
+
+		// A file of this name has its own upper and lower case.
+		TArray<FString> Found = GFileManager->FindFiles( *(Path.Left(Star)+Name), 1, 0 );
+		const FString Dest    = Path.Left(Star) + (Found.Num() ? Found(0) : Name);
+		const FString Src     = GSys->CachePath + PATH_SEPARATOR + Entry + GSys->CacheExt;
+		if
+		(	GFileManager->FileSize( *Src )>0
+		&&	!UObject::IsPackageFileOpen( *Src )
+		&&	!UObject::IsPackageFileOpen( *Dest )
+		&&	GFileManager->Move( *Dest, *Src ) )
+		{
+			Config.SetString( TEXT("Cache"), *Entry, TEXT(""), *Ini );
+			Config.Flush( 0 );
+			*(DWORD*)Result = 1;
+		}
+		break;
+	}
 	unguardexec;
 }
 

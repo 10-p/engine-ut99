@@ -503,6 +503,7 @@ public:
 	static void ResetLoaders( UObject* InOuter, UBOOL DynamicOnly, UBOOL ForceLazyLoad );
 	static UPackage* CreatePackage( UObject* InOuter, const TCHAR* PkgName );
 	static ULinkerLoad* GetPackageLinker( UObject* InOuter, const TCHAR* Filename, DWORD LoadFlags, UPackageMap* Sandbox, FGuid* CompatibleGuid );
+	static UBOOL IsPackageFileOpen( const TCHAR* Filename );	// Whether a loaded package reads from this file
 	static UBOOL GetLoadedPackageGuid( UObject* Package, FGuid& OutGuid );	// 1 when a linker is loaded for Package; OutGuid is its file's GUID
 	static void StaticShutdownAfterError();
 	static UObject* GetIndexedObject( INT Index );

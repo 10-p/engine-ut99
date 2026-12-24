@@ -3116,6 +3116,25 @@ ULinkerLoad* UObject::GetLoader( INT i )
 }
 
 //
+// Whether a loaded package reads from this file.
+//
+UBOOL UObject::IsPackageFileOpen( const TCHAR* Filename )
+{
+	guard(UObject::IsPackageFileOpen);
+	for( INT i=0; i<GObjLoaders.Num(); i++ )
+	{
+		const TCHAR* A = *GetLoader(i)->Filename;
+		const TCHAR* B = Filename;
+		while( *A && (appToUpper(*A)==appToUpper(*B) || ((*A=='/' || *A=='\\') && (*B=='/' || *B=='\\'))) )
+			A++, B++;
+		if( !*A && !*B )
+			return 1;
+	}
+	return 0;
+	unguard;
+}
+
+//
 // Is a linker loaded for this package, and what is its file's GUID? A join asks before any download: a
 // package loaded in another version than the server's cannot be swapped, one in the server's needs no file.
 //
