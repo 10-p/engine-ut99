@@ -711,11 +711,11 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// External URL.
 		guard(ExternalURL);
-		if( appIsBrowserURL( *URL.String() ) )
+		if( !appServerScript() || appIsBrowserURL( *URL.String() ) )
 			appLaunchURL( *URL.String(), TEXT(""), &Error );
 		else
 		{
-			Error = FString::Printf( TEXT("%s is not an address for a web browser"), *URL.String() );
+			Error = FString::Printf( TEXT("%s is not an address for a web browser or a mail program"), *URL.String() );
 			debugf( TEXT("%s"), *Error );
 		}
 		unguard;

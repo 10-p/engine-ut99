@@ -1681,7 +1681,7 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 }
 
 //
-// Whether an address is one for a web browser: http or https.
+// Whether an address is one for a web browser or a mail program.
 //
 CORE_API UBOOL appIsBrowserURL( const TCHAR* URL )
 {
@@ -1691,7 +1691,9 @@ CORE_API UBOOL appIsBrowserURL( const TCHAR* URL )
 			return 0;
 	return
 		appStrnicmp( URL, TEXT("http://"),  7 )==0
-	||	appStrnicmp( URL, TEXT("https://"), 8 )==0;
+	||	appStrnicmp( URL, TEXT("https://"), 8 )==0
+	||	appStrnicmp( URL, TEXT("ftp://"),   6 )==0
+	||	appStrnicmp( URL, TEXT("mailto:"),  7 )==0;
 	unguard;
 }
 

@@ -154,7 +154,8 @@ system and the network transport at run time.
   file name without a folder. A server, a local game and installed packages are not limited (`appServerScript()`).
 - **`set`, `RELAUNCH` and `start`.** Bound to a key, `set` leaves `[Core.System]` and `[Engine.StatLog]` alone.
   `RELAUNCH` is typed or called by script, not bound to a key, and takes `LOG=`, `INI=` and `USERINI=` with a plain `.log`
-  or `.ini` name, no `-ini:` and no `-ALLADMIN`. `start` and `open` take web addresses with `http` and `https`.
+  or `.ini` name, no `-ini:` and no `-ALLADMIN`. While playing on a server, `start` and `open` take web and
+  mail addresses (`http`, `https`, `ftp`, `mailto`).
 - **`OPEN` and `START` on a dedicated server** change the map at the end of the tick, and its players come along.
 - **New connections.** `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute`: how many one address may open on a server in a minute
   (0 or no key is 60, a negative value no limit).
