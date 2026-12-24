@@ -638,6 +638,7 @@ void FLightManager::Merge( FTextureInfo& Tex, BYTE Effect, INT Key, FLightInfo* 
 	Dest   += Info->MinV * Tex.USize;
 	Stream += Info->MinV * Tex.USize;
 
+	BYTE Temp[MAX_LIGHTMAP_SIZE];
 	for( INT i=Info->MinV; i<Info->MaxV; i++ )
 	{
 		BYTE* NewSrc = Src;
@@ -645,7 +646,6 @@ void FLightManager::Merge( FTextureInfo& Tex, BYTE Effect, INT Key, FLightInfo* 
 		// Execute merge-time effects.
 		if( FXDetect )
 		{
-			BYTE Temp[MAX_LIGHTMAP_SIZE];
 			NewSrc = Temp;
 			if( Effect==LE_TorchWaver )
 			{
@@ -1799,7 +1799,7 @@ void FLightManager::SetupForSurf
 		guard(StaticLighting);
 		StaticLightingChanged=1;
 		if( !Stream )
-			Stream = (DWORD*)GCache.Create( LightMap.CacheID, LastPushed(), (LightMap.USize*LightMap.VClamp) * sizeof(DWORD) + sizeof(FColor) + sizeof(FMoverStamp), DEFAULT_ALIGNMENT, LightMap.USize*(LightMap.VSize-LightMap.VClamp) );
+			Stream = (DWORD*)GCache.Create( LightMap.CacheID, LastPushed(), (LightMap.USize*LightMap.VClamp) * sizeof(DWORD) + sizeof(FColor) + sizeof(FMoverStamp), DEFAULT_ALIGNMENT, LightMap.USize*(LightMap.VSize-LightMap.VClamp)*sizeof(DWORD) );
 		if( Mover )
 		{
 			((FMoverStamp*)Stream)->iLeaf    = Mover->Region.iLeaf;
@@ -1866,7 +1866,7 @@ void FLightManager::SetupForSurf
 			if( !Stream || *(DOUBLE*)Stream!=Frame->Viewport->CurrentTime )
 			{
 				if( !Stream )
-					Stream = (DWORD*)GCache.Create( LightMap.CacheID, LastPushed(), (LightMap.USize*LightMap.VClamp + 3) * sizeof(DWORD), DEFAULT_ALIGNMENT, LightMap.USize*(LightMap.VSize-LightMap.VClamp) );
+					Stream = (DWORD*)GCache.Create( LightMap.CacheID, LastPushed(), (LightMap.USize*LightMap.VClamp + 3) * sizeof(DWORD), DEFAULT_ALIGNMENT, LightMap.USize*(LightMap.VSize-LightMap.VClamp)*sizeof(DWORD) );
 				*(DOUBLE*)Stream = Frame->Viewport->CurrentTime;
 				Stream += 2;
 				LightMap.MaxColor = (FColor*)Stream++;

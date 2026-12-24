@@ -1640,6 +1640,13 @@ static inline void InternalProcessRemoteFunction
 		Ch->ReplicateActor();
 	}
 
+	// A temporary actor's channel opens and closes in one bunch, and nothing more can be sent on it.
+	if( Ch->Closing )
+	{
+		debugf( NAME_DevNet, TEXT("%s of %s dropped: its channel is closing"), Function->GetName(), Actor->GetFullName() );
+		return;
+	}
+
 	// Form the RPC preamble.
 	FOutBunch Bunch( Ch, 0 );
 	//debugf(TEXT("   Call %s"),Function->GetFullName());
