@@ -1189,7 +1189,8 @@ void UClass::Serialize( FArchive& Ar )
 		Defaults.Add( GetPropertiesSize() );
 		GetDefaultObject()->InitClassDefaultObject( this );
 		SerializeTaggedProperties( Ar, &Defaults(0), GetSuperClass() );
-		GetDefaultObject()->LoadConfig();
+		if( !GKeepDefaults )
+			GetDefaultObject()->LoadConfig();
 		GetDefaultObject()->LoadLocalized();
 		ClassUnique = 0;
 		if( Ar.Ver()<=61 )//oldver

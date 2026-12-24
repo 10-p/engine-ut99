@@ -65,7 +65,7 @@ private:
 	void OutOfMemory()
 	{
 		guardSlow(OutOfMemory);
-		appErrorf( LocalizeError("OutOfMemory",TEXT("Core")) );
+		appErrorf( TEXT("%s"), LocalizeError("OutOfMemory",TEXT("Core")) );
 		unguardSlow;
 	}
 	FPoolInfo* CreateIndirect()

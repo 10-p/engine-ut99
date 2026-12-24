@@ -35,7 +35,6 @@
 // System includes.
 #include <unistd.h>
 #include <dirent.h>
-#include <utime.h>
 #include <sys/time.h>
 #include <sys/stat.h>
 #ifndef PLATFORM_WIN32
@@ -232,7 +231,7 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf( TEXT("MEMSTAT command not available.") );
 		return 1;
 	}
-	else if( ParseCommand(&Cmd,TEXT("EXIT")) )
+	else if( ParseCommand(&Cmd,TEXT("EXIT")) || ParseCommand(&Cmd,TEXT("QUIT")) )
 	{
 		Ar.Log( TEXT("Closing by request") );
 		appRequestExit( 0 );
@@ -600,11 +599,11 @@ CORE_API DWORD appGetTime( const TCHAR* Filename )
 {
 	guard(appGetTime);
 
-	struct utimbuf FileTime;
-	if( utime(Filename,&FileTime)!=0 )
+	// When it was changed last.
+	struct stat Info;
+	if( stat(Filename,&Info)!=0 )
 		return 0;
-	//FIXME Is this the right "time" to return?
-	return (DWORD)FileTime.modtime;
+	return (DWORD)Info.st_mtime;
 
 	unguard;
 }

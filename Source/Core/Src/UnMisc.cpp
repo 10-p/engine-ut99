@@ -1357,6 +1357,72 @@ CORE_API FString appFormat( FString Src, const TMultiMap<FString,FString>& Map )
 	unguard;
 }
 
+//
+// Replace the codes in a text, %s and the like, by the values in their order. A code without a fitting value stays.
+//
+CORE_API FString appFillText( const TCHAR* Text, const FTextValue* Values, INT Count )
+{
+	guard(appFillText);
+	FString Result;
+	TArray<TCHAR>& Chars = Result.GetCharArray();
+	INT Used=0;
+	while( *Text )
+	{
+		if( Text[0]!='%' || Text[1]=='%' )
+		{
+			Chars.AddItem( *Text );
+			Text += Text[0]=='%' ? 2 : 1;
+			continue;
+		}
+
+		// Flags, width and precision of at most three digits, size.
+		TCHAR Code[24]=TEXT("%");
+		INT   Len=1, Digits;
+		const TCHAR* End = Text+1;
+		while( *End && appStrchr( TEXT("-+ #0"), *End ) && Len<6 )
+			Code[Len++] = *End++;
+		for( Digits=0; appIsDigit(*End) && Digits<3; Digits++ )
+			Code[Len++] = *End++;
+		if( *End=='.' )
+		{
+			Code[Len++] = *End++;
+			for( Digits=0; appIsDigit(*End) && Digits<3; Digits++ )
+				Code[Len++] = *End++;
+		}
+		while( *End=='l' || *End=='h' )
+			End++;
+		TCHAR Kind = *End;
+		const FTextValue* Value = Used<Count && Kind && appStrchr( TEXT("sSdiuxXcfFgGeE"), Kind ) ? &Values[Used++] : NULL;
+
+		// Any value can be a text; a number is none.
+		FString Part;
+		UBOOL IsText = Kind=='s' || Kind=='S', IsReal = Kind && appStrchr( TEXT("fFgGeE"), Kind );
+		if( Value && Value->Kind==FTextValue::VALUE_Text && IsText )
+		{
+			Code[Len] = 's';
+			Part      = Len>1 ? FString::Printf( Code, Value->Text ) : FString( Value->Text );
+		}
+		else if( Value && Value->Kind!=FTextValue::VALUE_Text && (IsText || IsReal || Value->Kind==FTextValue::VALUE_Whole) )
+		{
+			UBOOL Real = IsText ? Value->Kind==FTextValue::VALUE_Real : IsReal;
+			Code[Len]  = IsText ? (Real ? 'f' : 'i') : Kind;
+			Part       = Real ? FString::Printf( Code, Value->Real ) : FString::Printf( Code, Value->Whole );
+		}
+		else
+		{
+			Chars.AddItem( *Text++ );
+			continue;
+		}
+		for( const TCHAR* C=*Part; *C; C++ )
+			Chars.AddItem( *C );
+		Text = End+1;
+	}
+	if( Chars.Num() )
+		Chars.AddItem( 0 );
+	return Result;
+	unguard;
+}
+
 /*----------------------------------------------------------------------------
 	Localization.
 ----------------------------------------------------------------------------*/
@@ -2093,7 +2159,7 @@ CORE_API void appInit( const TCHAR* InPackage, const TCHAR* InCmdLine, FMalloc* 
 		// Create Package.ini from default.ini.
 		FString S;
 		if( !appLoadFileToString( S, TEXT("Default.ini"), GFileManager ) )
-			appErrorf( LocalizeError("MisingIni"), "Default.ini" );
+			appErrorf( TEXT("%s"), *FillText( LocalizeError("MisingIni"), "Default.ini" ) );
 		appSaveStringToFile( S, GIni );
 	}
 
@@ -2112,7 +2178,7 @@ CORE_API void appInit( const TCHAR* InPackage, const TCHAR* InCmdLine, FMalloc* 
 		// Create User.ini from DefUser.ini.
 		FString S;
 		if( !appLoadFileToString( S, TEXT("DefUser.ini"), GFileManager ) )
-			appErrorf( LocalizeError("MisingIni"), "DefUser.ini" );
+			appErrorf( TEXT("%s"), *FillText( LocalizeError("MisingIni"), "DefUser.ini" ) );
 		appSaveStringToFile( S, GUserIni );
 	}
 

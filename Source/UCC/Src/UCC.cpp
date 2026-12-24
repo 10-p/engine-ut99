@@ -184,6 +184,7 @@ int main( int argc, char* argv[] )
 					if( Class )
 					{
 						UCommandlet* Default = (UCommandlet*)Class->GetDefaultObject();
+						Default->LoadLocalized();
 						new(Items)FString( FString(TEXT("   ucc ")) + RightPad(Default->HelpCmd,21) + TEXT(" ") + Default->HelpOneLiner );
 					}
 				}
@@ -203,10 +204,21 @@ int main( int argc, char* argv[] )
 			// Look it up.
 			if( Token==TEXT("Make") )
 				LoadFlags |= LOAD_DisallowFiles;
+
+			// The packages that these write keep their own default values.
+			static const TCHAR* const Keep[] = { TEXT("BatchExport"), TEXT("Conform"), TEXT("MergeDXT"), TEXT("PackageFlag") };
+			for( INT i=0; i<(INT)ARRAY_COUNT(Keep); i++ )
+				if( Token==Keep[i] || Token==FString(Keep[i])+TEXT("Commandlet") || Token==FString(TEXT("Editor."))+Keep[i]+TEXT("Commandlet") )
+					GKeepDefaults = 1;
 		Process:
 			UClass* Class = UObject::StaticLoadClass( UCommandlet::StaticClass(), NULL, *Token, NULL, LoadFlags, NULL );
 			if( !Class )
 				Class = UObject::StaticLoadClass( UCommandlet::StaticClass(), NULL, *(Token+TEXT("Commandlet")), NULL, LoadFlags, NULL );
+			// A commandlet linked into this binary that no .int file lists.
+			if( !Class )
+				Class = FindObject<UClass>( ANY_PACKAGE, *(Token+TEXT("Commandlet")) );
+			if( Class && !Class->IsChildOf(UCommandlet::StaticClass()) )
+				Class = NULL;
 			if( !Class )
 			{
 				INT i; // declared outside the for: it is used after the loop
@@ -226,6 +238,8 @@ int main( int argc, char* argv[] )
 				UCommandlet* Default = (UCommandlet*)Class->GetDefaultObject();
 				if( Help )
 				{
+					// The help is localized text, which a class linked into this binary has not read yet.
+					Default->LoadLocalized();
 					// Get help on it.
 					if( Default->HelpUsage!=TEXT("") )
 					{

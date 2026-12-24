@@ -158,6 +158,7 @@ system and the network transport at run time.
   `RELAUNCH` is typed or called by script, not bound to a key, and takes `LOG=`, `INI=` and `USERINI=` with a plain `.log`
   or `.ini` name, no `-ini:` and no `-ALLADMIN`. `start` and `open` take web addresses with `http` and `https`. Bound to a
   key, `EXEC`, `DEMOREC` and `DEMOPLAY` take files in the game's folder.
+- **`OPEN` and `START` on a dedicated server** change the map at the end of the tick, and its players come along.
 - **New connections.** `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute`: how many one address may open on a server in a minute
   (0 or no key is 60, a negative value no limit).
 - **A player's calls.** `ServerReStartGame` works once the match has ended, `ShowPath` once a second.
@@ -225,6 +226,8 @@ system and the network transport at run time.
   everything, the Files/Directories flags honoured; `Core/Inc/FFileManagerLinux.h`). `ucc make` saves are
   deterministic: `SavePackage` sorts names, imports and exports with a stable merge sort, and `CacheDrivers` reads
   the `.int` files in NTFS order (`Core/Src/UnObj.cpp`).
+- **`ucc`.** On Linux, `#exec` lines may name their files with either slash and in any case. `conform`, `batchexport`,
+  `mergedxt` and `packageflag` leave the ini files' values out of the package.
 - **Localization outside System.** A package's `.int` that the base directory lacks is read from the first `Paths`
   folder holding it, for `Localize` and the `[Public]` registry (`appLocalizationStem`, `Core/Src/UnMisc.cpp`): a
   conversion keeps its `.int` files in its own System folder, reached through its ini's `Paths`. When any are found,

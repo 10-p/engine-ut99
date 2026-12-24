@@ -152,7 +152,7 @@ public:
 		if( SetFilePointer( Handle, InPos, 0, FILE_BEGIN )==0xFFFFFFFF )
 		{
 			ArIsError = 1;
-			Error->Logf( LocalizeError("SeekFailed",TEXT("Core")) );
+			Error->Logf( TEXT("%s"), LocalizeError("SeekFailed",TEXT("Core")) );
 		}
 		Pos = InPos;
 	}
@@ -167,7 +167,7 @@ public:
 		if( Handle && !CloseHandle(Handle) )
 		{
 			ArIsError = 1;
-			Error->Logf( LocalizeError("WriteFailed",TEXT("Core")) );
+			Error->Logf( TEXT("%s"), LocalizeError("WriteFailed",TEXT("Core")) );
 		}
 		return !ArIsError;
 		unguardSlow;
@@ -198,7 +198,7 @@ public:
 			if( !WriteFile( Handle, Buffer, BufferCount, (DWORD*)&Result, NULL ) )
 			{
 				ArIsError = 1;
-				Error->Logf( LocalizeError("WriteFailed",TEXT("Core")) );
+				Error->Logf( TEXT("%s"), LocalizeError("WriteFailed",TEXT("Core")) );
 			}
 		}
 		BufferCount = 0;

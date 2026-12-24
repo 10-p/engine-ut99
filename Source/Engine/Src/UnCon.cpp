@@ -39,8 +39,8 @@ void UConsole::_Init( UViewport* InViewport )
 	InitExecution();
 
 	// Start console log.
-	Logf(LocalizeGeneral("Engine",TEXT("Core")));
-	Logf(LocalizeGeneral("Copyright",TEXT("Core")));
+	Logf(TEXT("%s"), LocalizeGeneral("Engine",TEXT("Core")));
+	Logf(TEXT("%s"), LocalizeGeneral("Copyright",TEXT("Core")));
 	Logf(TEXT(" "));
 	Logf(TEXT(" "));
 

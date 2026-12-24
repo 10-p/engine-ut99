@@ -250,7 +250,7 @@ void UNetPendingLevel::NotifyReceivedFile( UNetConnection* Connection, INT Packa
 	{
 		// If transfer failed, so propagate error.
 		if( Error==TEXT("") )
-			Error = FString::Printf( LocalizeError("DownloadFailed"), Info.Parent->GetName(), InError );
+			Error = FillText( LocalizeError("DownloadFailed"), Info.Parent->GetName(), InError );
 	}
 	else
 	{
@@ -272,7 +272,7 @@ UBOOL UNetPendingLevel::NotifySendingFile( UNetConnection* Connection, FGuid Gui
 	guard(UNetPendingLevel::NotifySendingFile);
 
 	// Server has requested a file from this client.
-	debugf( NAME_DevNet, LocalizeError("RequestDenied") );
+	debugf( NAME_DevNet, TEXT("%s"), LocalizeError("RequestDenied") );
 	return 0;
 
 	unguard;

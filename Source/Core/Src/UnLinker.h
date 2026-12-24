@@ -391,10 +391,10 @@ class ULinkerLoad : public ULinker, public FArchive
 		// Error if linker already loaded.
 		{for( INT i=0; i<GObjLoaders.Num(); i++ )
 			if( GetLoader(i)->LinkerRoot == LinkerRoot )
-				appThrowf( LocalizeError("LinkerExists"), LinkerRoot->GetName() );}
+				appThrowf( TEXT("%s"), *FillText( LocalizeError("LinkerExists"), LinkerRoot->GetName() ) );}
 
 		// Begin.
-		GWarn->StatusUpdatef( 0, 0, LocalizeProgress("Loading"), *Filename );
+		GWarn->StatusUpdatef( 0, 0, TEXT("%s"), *FillText( LocalizeProgress("Loading"), *Filename ) );
 
 		// Set status info.
 		guard(InitAr);
@@ -423,7 +423,7 @@ class ULinkerLoad : public ULinker, public FArchive
 		// Validate the summary.
 		guard(CheckVersion);
 		if( Summary.FileVersion < PACKAGE_MIN_VERSION )
-			if( !GWarn->YesNof( LocalizeQuery("OldVersion"), *Filename ) )
+			if( !GWarn->YesNof( TEXT("%s"), *FillText( LocalizeQuery("OldVersion"), *Filename ) ) )
 				throw( LocalizeError("Aborted") );
 		unguard;
 
@@ -626,7 +626,7 @@ class ULinkerLoad : public ULinker, public FArchive
 			}
 #else
 			if( !Import.SourceLinker )
-				appThrowf( LocalizeError("FailedImport"), *Import.ClassName, *GetImportFullName(i) );
+				appThrowf( TEXT("%s"), *FillText( LocalizeError("FailedImport"), *Import.ClassName, *GetImportFullName(i) ) );
 #endif
 			FObjectImport* Top;
 			for
@@ -693,7 +693,7 @@ class ULinkerLoad : public ULinker, public FArchive
 						debugf( TEXT("Broken import: %s %s (file %s)"), *Import.ClassName, *GetImportFullName(i), *Import.SourceLinker->Filename );
 						return;
 					}
-					appThrowf( LocalizeError("FailedImportPrivate"), *Import.ClassName, *GetImportFullName(i) );
+					appThrowf( TEXT("%s"), *FillText( LocalizeError("FailedImportPrivate"), *Import.ClassName, *GetImportFullName(i) ) );
 				}
 				Import.SourceIndex = j;
 				break;
@@ -755,7 +755,7 @@ class ULinkerLoad : public ULinker, public FArchive
 					debugf( TEXT("Broken import: %s %s (file %s)"), *Import.ClassName, *GetImportFullName(i), *Import.SourceLinker->Filename );
 					return;
 				}
-				appThrowf( LocalizeError("FailedImport"), *Import.ClassName, *GetImportFullName(i) );
+				appThrowf( TEXT("%s"), *FillText( LocalizeError("FailedImport"), *Import.ClassName, *GetImportFullName(i) ) );
 			}
 		}
 		unguard;
@@ -808,7 +808,7 @@ class ULinkerLoad : public ULinker, public FArchive
 		if( Index!=INDEX_NONE )
 			return (LoadFlags & LOAD_Verify) ? (UObject*)-1 : CreateExport(Index);
 		if( Checked )
-			appThrowf( LocalizeError("FailedCreate"), ObjectClass->GetName(), *ObjectName );
+			appThrowf( TEXT("%s"), *FillText( LocalizeError("FailedCreate"), ObjectClass->GetName(), *ObjectName ) );
 		return NULL;
 		unguard;
 	}
@@ -849,7 +849,7 @@ class ULinkerLoad : public ULinker, public FArchive
 
 				// Make sure we serialized the right amount of stuff.
 				if( Tell()-Export.SerialOffset != Export.SerialSize )
-					appErrorf( LocalizeError("SerialSize"), Object->GetFullName(), Tell()-Export.SerialOffset, Export.SerialSize );
+					appErrorf( TEXT("%s"), *FillText( LocalizeError("SerialSize"), Object->GetFullName(), Tell()-Export.SerialOffset, Export.SerialSize ) );
 				Loader->Seek( SavedPos );
 				unguardf(( TEXT("(%s %i==%i/%i %i %i)"), Object->GetFullName(), Loader->Tell(), Loader->Tell(), Loader->TotalSize(), ExportMap( Object->_LinkerIndex ).SerialOffset, ExportMap( Object->_LinkerIndex ).SerialSize ));
 			}
@@ -963,13 +963,13 @@ private:
 		if( Index > 0 )
 		{
 			if( !ExportMap.IsValidIndex( Index-1 ) )
-				appErrorf( LocalizeError("ExportIndex"), Index-1, ExportMap.Num() );			
+				appErrorf( TEXT("%s"), *FillText( LocalizeError("ExportIndex"), Index-1, ExportMap.Num() ) );			
 			return CreateExport( Index-1 );
 		}
 		else if( Index < 0 )
 		{
 			if( !ImportMap.IsValidIndex( -Index-1 ) )
-				appErrorf( LocalizeError("ImportIndex"), -Index-1, ImportMap.Num() );
+				appErrorf( TEXT("%s"), *FillText( LocalizeError("ImportIndex"), -Index-1, ImportMap.Num() ) );
 			return CreateImport( -Index-1 );
 		}
 		else return NULL;

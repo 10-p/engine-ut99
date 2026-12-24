@@ -1287,13 +1287,13 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 		if( !FileAr )
 		{
 			// Opening file failed.
-			appSprintf( Error, LocalizeError(TEXT("NetOpen")) );
+			appSprintf( Error, TEXT("%s"), LocalizeError(TEXT("NetOpen")) );
 			Close();
 		}
 		else if( Transfered+Bunch.GetNumBytes()>Info.FileSize )
 		{
 			// Past the file's size.
-			appSprintf( Error, LocalizeError("NetSize") );
+			appSprintf( Error, TEXT("%s"), LocalizeError("NetSize") );
 			Close();
 		}
 		else
@@ -1302,7 +1302,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			if( FileAr->IsError() )
 			{
 				// Write failed.
-				appSprintf( Error, LocalizeError("NetWrite"), Filename );
+				appStrncpy( Error, *FillText( LocalizeError("NetWrite"), Filename ), ARRAY_COUNT(Error) );
 				Close();
 			}
 			else
@@ -1310,8 +1310,8 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 				// Successful.
 				Transfered += Bunch.GetNumBytes();
 				TCHAR Msg1[256], Msg2[256];
-				appSprintf( Msg1, LocalizeProgress("ReceiveFile"), PrettyName );
-				appSprintf( Msg2, LocalizeProgress("ReceiveSize"), Info.FileSize/1024, 100.f*Transfered/Info.FileSize );
+				appStrncpy( Msg1, *FillText( LocalizeProgress("ReceiveFile"), PrettyName ), ARRAY_COUNT(Msg1) );
+				appStrncpy( Msg2, *FillText( LocalizeProgress("ReceiveSize"), Info.FileSize/1024, 100.f*Transfered/Info.FileSize ), ARRAY_COUNT(Msg2) );
 				Connection->Driver->Notify->NotifyProgress( Msg1, Msg2, 4.0 );
 			}
 		}
@@ -1336,7 +1336,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 						if( FileAr )
 						{
 							// Accepted! Now initiate file sending.
-							debugf( NAME_DevNet, LocalizeProgress("NetSend"), Filename );
+							debugf( NAME_DevNet, TEXT("%s"), *FillText( LocalizeProgress("NetSend"), Filename ) );
 							PackageIndex = i;
 							return;
 						}
@@ -1351,7 +1351,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			delete FileAr;
 			FileAr = NULL;
 		}
-		debugf( NAME_DevNet, LocalizeError("NetInvalid") );
+		debugf( NAME_DevNet, TEXT("%s"), LocalizeError("NetInvalid") );
 		FOutBunch Bunch( this, 1 );
 		SendBunch( &Bunch, 0 );
 	}
@@ -1413,11 +1413,11 @@ void UFileChannel::Destroy()
 		TCHAR Dest[256];
 		appSprintf( Dest, TEXT("%s") PATH_SEPARATOR TEXT("%s.uxx"), *GSys->CachePath, Info.Guid.String() );
 		if( !*Error && Transfered==0 )
-			appSprintf( Error, LocalizeError("NetRefused"), Info.Parent->GetName() );
+			appStrncpy( Error, *FillText( LocalizeError("NetRefused"), Info.Parent->GetName() ), ARRAY_COUNT(Error) );
 		if( !*Error && GFileManager->FileSize(Filename)!=Info.FileSize )
-			appSprintf( Error, LocalizeError("NetSize") );
+			appStrncpy( Error, LocalizeError("NetSize"), ARRAY_COUNT(Error) );
 		if( !*Error && !GFileManager->Move( Dest, Filename ) )
-			appSprintf( Error, LocalizeError("NetMove") );
+			appStrncpy( Error, LocalizeError("NetMove"), ARRAY_COUNT(Error) );
 		if( *Error )
 		{
 			// Failure.

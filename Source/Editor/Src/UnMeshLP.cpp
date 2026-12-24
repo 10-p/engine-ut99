@@ -263,7 +263,9 @@ void TFace::ComputeNormal()
 	FVector v2 = Verts[2]->Point3D;
 
 	Normal = (v1-v0) ^ (v2-v1);
-	Normal /= (FLOAT)appSqrt(Normal.SizeSquared());
+	const FLOAT Size = appSqrt(Normal.SizeSquared());
+	if( Size>0.f )
+		Normal /= Size;		// A triangle without an area has no direction.
 
 	unguard;
 }
@@ -570,7 +572,7 @@ void ComputeEdgeCostAtVertex(TVertex *v)
 	{
 		FLOAT dist;
 		dist = ComputeEdgeCollapseCost( v, v->Verts(i) );
-		if( dist<v->MergeCost ) 
+		if( !v->ColTarget || dist<v->MergeCost )	// One with neighbors always gets a target.
 		{
 			v->ColTarget= v->Verts(i);  // Candidate for edge collapse.
 			v->MergeCost = dist;        // Cost of the collapse.
@@ -819,6 +821,7 @@ void UEditorEngine::meshLODProcess( ULodMesh* Mesh,	ULODProcessInfo* LODInfo)
 			// Accumulate unique vertices.
 			// Store the invisible faces directly with local vertex indices (no wedges.)
 			FMeshFace SPCFace;
+			SPCFace.MaterialIndex = 0;
 			SPCFace.iWedge[0] = SpecialCoordVerts.AddUniqueItem(Mesh->Tris(p).iVertex[0]);
 			SPCFace.iWedge[1] = SpecialCoordVerts.AddUniqueItem(Mesh->Tris(p).iVertex[1]);
 			SPCFace.iWedge[2] = SpecialCoordVerts.AddUniqueItem(Mesh->Tris(p).iVertex[2]);

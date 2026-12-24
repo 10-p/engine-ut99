@@ -273,7 +273,14 @@ void UEditorEngine::meshImport
 
 	// Process for LOD. Called last; needs the mesh bounds from above.
 	if( LODInfo->LevelOfDetail )
+	{
+		if( LODInfo->SampleFrame<0 || LODInfo->SampleFrame>=Mesh->AnimFrames )
+		{
+			GWarn->Logf( NAME_ExecWarning, TEXT("MESH IMPORT: %s has %i animation frame(s), LODFRAME=%i is not one of them; frame 0 is used"), MeshName, Mesh->AnimFrames, LODInfo->SampleFrame );
+			LODInfo->SampleFrame = 0;
+		}
 		meshLODProcess( (ULodMesh*)Mesh, LODInfo );
+	}
 
 	// Exit labels.
 	Ok = 1;

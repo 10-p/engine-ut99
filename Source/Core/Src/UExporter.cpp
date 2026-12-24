@@ -150,7 +150,7 @@ UBOOL UExporter::ExportToFile( UObject* Object, UExporter* InExporter, const TCH
 			}
 			if( Prompt )
 			{
-				if( !GWarn->YesNof( LocalizeQuery("Overwrite"), Filename ) )
+				if( !GWarn->YesNof( TEXT("%s"), *FillText( LocalizeQuery("Overwrite"), Filename ) ) )
 				{
 					Result = 1;
 					goto Done;
@@ -159,7 +159,7 @@ UBOOL UExporter::ExportToFile( UObject* Object, UExporter* InExporter, const TCH
 		}
 		if( !appSaveStringToFile( Buffer, Filename ) )
 		{
-			GWarn->Logf( LocalizeError("ExportOpen"), Object->GetFullName(), Filename );
+			GWarn->Logf( TEXT("%s"), *FillText( LocalizeError("ExportOpen"), Object->GetFullName(), Filename ) );
 			goto Done;
 		}
 		Result = 1;
@@ -168,6 +168,8 @@ UBOOL UExporter::ExportToFile( UObject* Object, UExporter* InExporter, const TCH
 	{
 		FBufferArchive Buffer;
 		ExportToArchive( Object, Exporter, Buffer, FileType );
+		if( !Buffer.Num() )
+			return 0;	// Nothing to export.
 		if( NoReplaceIdentical )
 		{
 			TArray<BYTE> FileBytes;
@@ -182,7 +184,7 @@ UBOOL UExporter::ExportToFile( UObject* Object, UExporter* InExporter, const TCH
 			}
 			if( Prompt )
 			{
-				if( !GWarn->YesNof( LocalizeQuery("Overwrite"), Filename ) )
+				if( !GWarn->YesNof( TEXT("%s"), *FillText( LocalizeQuery("Overwrite"), Filename ) ) )
 				{
 					Result = 1;
 					goto Done;
@@ -191,7 +193,7 @@ UBOOL UExporter::ExportToFile( UObject* Object, UExporter* InExporter, const TCH
 		}
 		if( !appSaveArrayToFile( Buffer, Filename ) )
 		{
-			GWarn->Logf( LocalizeError("ExportOpen"), Object->GetFullName(), Filename );
+			GWarn->Logf( TEXT("%s"), *FillText( LocalizeError("ExportOpen"), Object->GetFullName(), Filename ) );
 			goto Done;
 		}
 		Result = 1;
