@@ -1631,35 +1631,6 @@ CORE_API FString appConfigFileName( const TCHAR* Name )
 }
 
 //
-// Whether a path is in the game's folder: relative to System, and up once at most.
-//
-CORE_API UBOOL appIsGamePath( const TCHAR* Path )
-{
-	guard(appIsGamePath);
-	if( *Path=='/' || *Path=='\\' || appStrchr(Path,':') || appStrchr(Path,'"') )
-		return 0;
-	for( INT Part=0; ; Part++ )
-	{
-		// Windows ignores spaces and dots at the end of a name.
-		INT   Len=0, Dots=0;
-		UBOOL Others=0;
-		for( ; Path[Len] && Path[Len]!='/' && Path[Len]!='\\'; Len++ )
-		{
-			if( Path[Len]=='.' )
-				Dots++;
-			else if( Path[Len]!=' ' )
-				Others = 1;
-		}
-		if( Dots>1 && !Others && (Part || Len!=2) )
-			return 0;
-		if( !Path[Len] )
-			return 1;
-		Path += Len+1;
-	}
-	unguard;
-}
-
-//
 // The command line for a new start of the game. The options are looked for anywhere in a part, as Parse does.
 //
 CORE_API FString appRelaunchParms( const TCHAR* Parms )

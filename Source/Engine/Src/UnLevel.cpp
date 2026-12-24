@@ -483,11 +483,6 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		FURL URL;
 		if( ParseToken( Cmd, URL.Map, 0 ) )
 		{
-			if( appServerCommand() && !appIsGamePath( *URL.Map ) )
-			{
-				Ar.Logf( TEXT("%s is outside of the game's folders"), *URL.Map );
-				return 1;
-			}
 			if( GetLevelInfo()->NetMode!=NM_Client && !GetLinker() )
 			{
 				Ar.Log( TEXT("A level that comes from a saved game cannot be recorded") );
@@ -523,11 +518,6 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		if( ParseToken( Cmd, Temp, 0 ) )
 		{
 			FURL URL(NULL, *Temp, TRAVEL_Absolute);
-			if( appServerCommand() && (!appIsGamePath( *Temp ) || !appIsGamePath( *URL.Map )) )
-			{
-				Ar.Logf( TEXT("%s is outside of the game's folders"), *Temp );
-				return 1;
-			}
 			if( URL.Map.Right(4)!=TEXT(".dem") )
 				URL.Map += TEXT(".dem");
 			debugf( TEXT("Attempting to play demo %s"), *URL.Map );
