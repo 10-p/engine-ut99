@@ -1169,6 +1169,7 @@ void UActorChannel::ReplicateActor()
 		check(FieldCache);
 
 		// Send property name and optional array index.
+		FBitWriterMark Mark( Bunch );	// An overflow takes the name and the index back with the value.
 		Bunch.WriteInt( FieldCache->FieldNetIndex, ClassCache->GetMaxIndex() );
 		if( It->ArrayDim != 1 )
 		{
@@ -1177,7 +1178,6 @@ void UActorChannel::ReplicateActor()
 		}
 
 		// Send property.
-		FBitWriterMark Mark( Bunch );
 		UBOOL Mapped = It->NetSerializeItem( Bunch, Connection->PackageMap, (BYTE*)Actor + Offset );
 		//debugf(TEXT("   Send %s %i"),It->GetName(),Mapped);
 		if( !Bunch.IsError() )
