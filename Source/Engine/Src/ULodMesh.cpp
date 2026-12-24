@@ -55,7 +55,7 @@ void ULodMesh::Serialize( FArchive& Ar )
 			// Make sure lazy arrays got loaded.
 			Verts.Load();
 
-			// All vertices that are asked for have to be there.
+			// Settle the list of vertices.
 			UBOOL Bad = OldFrameVerts<0 || OldFrameVerts>MAX_FRAME_VERTS || RemapAnimVerts.Num()<FrameVerts || AnimFrames>MAXINT/16/Max(OldFrameVerts,1);
 			for( INT v=0; v<FrameVerts && !Bad; v++ )
 				Bad = RemapAnimVerts(v)>=OldFrameVerts;
@@ -101,7 +101,7 @@ void ULodMesh::Serialize( FArchive& Ar )
 }
 
 //
-// All indices of a mesh with levels of detail come from a file. A triangle that refers to something that is not there is left out.
+// Settle the indices of a mesh with levels of detail after loading.
 //
 void ULodMesh::CheckFaces()
 {

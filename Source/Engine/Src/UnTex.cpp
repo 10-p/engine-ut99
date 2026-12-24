@@ -129,7 +129,7 @@ static INT MipBytes( BYTE Format, INT USize, INT VSize )
 }
 
 //
-// Load a picture, and give it the size that it says it has: what draws it reads that much.
+// Load a picture, and fill it up to its size.
 //
 static void LoadMip( FMipmap& Mip, BYTE Format )
 {
@@ -403,7 +403,7 @@ static void SerializeMips( UTexture* Texture, FArchive& Ar, TArray<FMipmap>& Mip
 			if( i<LOD )
 				GLazyLoad = 1;
 #endif
-			// The number comes from the file: more than a texture can have are read and left out.
+			// Pictures over the limit are read and left out.
 			FMipmap  Extra;
 			FMipmap* NewMip = i<MAX_MIPS ? new(Mips)FMipmap : &Extra;
 			Ar << *NewMip;
@@ -487,7 +487,7 @@ void UTexture::PostLoad()
 	}
 	if( Mips.Num() && (USize!=Mips(0).USize || VSize!=Mips(0).VSize || UBits!=Mips(0).UBits || VBits!=Mips(0).VBits) )
 	{
-		// The size that is drawn and the one of the picture have to be the same.
+		// A texture has the size of its first picture.
 		debugf( NAME_Warning, TEXT("%s says that it has %i x %i pixels, but it has %i x %i"), GetFullName(), USize, VSize, Mips(0).USize, Mips(0).VSize );
 		USize = Mips(0).USize;
 		VSize = Mips(0).VSize;
@@ -512,8 +512,7 @@ void UTexture::Destroy()
 IMPLEMENT_CLASS(UTexture);
 
 //
-// For a texture that code draws into, going by the texture's size: it is a power of two on each side, and the first picture
-// has that size. A loaded one of which this is not true starts anew, empty.
+// Settle a texture that code draws into: its sides are powers of two, and its first picture has its size.
 //
 void UTexture::CheckDrawn( INT MinSize, INT MaxSize )
 {
@@ -771,7 +770,7 @@ void UPalette::Serialize( FArchive& Ar )
 
 	Ar << Colors;
 	if( Ar.IsLoading() && Colors.Num()<NUM_PAL_COLORS )
-		Colors.AddZeroed( NUM_PAL_COLORS-Colors.Num() );	// Any pixel can have any of them.
+		Colors.AddZeroed( NUM_PAL_COLORS-Colors.Num() );	// A palette has all its colors.
 	if( Ar.Ver()<66 )
 		for( INT i=0; i<Colors.Num(); i++ )
 			Colors(i).A = 255;

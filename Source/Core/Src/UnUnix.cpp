@@ -242,7 +242,7 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
 #ifndef PLATFORM_DREAMCAST
-		if( appServerScript() || GInputCommands>0 )
+		if( appServerCommand() )
 		{
 			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server, after one has sent a package, or from a key.") );
 			return 1;
@@ -966,7 +966,7 @@ static void InstallExitSignalHandlers()
 	sigaction( SIGTERM, &Action, NULL );
 	sigaction( SIGHUP,  &Action, NULL );
 	sigaction( SIGINT,  &Action, NULL );
-	// A peer that hangs up is an error of the next send, not the end of the process.
+	// A closed connection is an error of send().
 	signal( SIGPIPE, SIG_IGN );
 }
 #elif defined(PLATFORM_WIN32)

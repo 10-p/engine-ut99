@@ -64,7 +64,7 @@ ENGINE_API FArchive& operator<<( FArchive& Ar, FPoly& Poly )
 	Ar << Poly.Base << Poly.Normal << Poly.TextureU << Poly.TextureV;
 	for( INT i=0; i<Poly.NumVertices && !Ar.IsError(); i++ )
 	{
-		// The number comes from the file, there may be more than fit in.
+		// What is over the limit is read and left out.
 		FVector Extra(0,0,0);
 		Ar << (i<FPoly::MAX_VERTICES ? Poly.Vertex[i] : Extra);
 	}
@@ -297,7 +297,7 @@ void UModel::Serialize( FArchive& Ar )
 		Ar << Vectors << Points << Nodes << Surfs << Verts << NumSharedSides << NumZones;
 		for( INT i=0; i<NumZones && !Ar.IsError(); i++ )
 		{
-			// The number comes from the file, there may be more than fit in.
+			// What is over the limit is read and left out.
 			FZoneProperties Extra;
 			Ar << (i<FBspNode::MAX_ZONES ? Zones[i] : Extra);
 		}
@@ -358,14 +358,13 @@ void UModel::PostLoad()
 {
 	guard(UModel::PostLoad);
 	for( INT i=0; i<Nodes.Num(); i++ )
-		Surfs(Nodes(i).iSurf).Nodes.AddItem(i);	// CheckLoaded has seen to it that it exists
+		Surfs(Nodes(i).iSurf).Nodes.AddItem(i);
 	Super::PostLoad();
 	unguard;
 }
 
 //
-// Repair the numbers of a loaded model. Most are indices into its arrays, and whatever traces, draws or moves things uses
-// them without a look; so each is looked at once, here. What leads nowhere is cut off.
+// Settle a model's indices and counts after loading.
 //
 void UModel::CheckLoaded()
 {
@@ -375,7 +374,7 @@ void UModel::CheckLoaded()
 	static const TCHAR* const Kinds[FIX_MAX] = { TEXT("zones"), TEXT("lists of lights"), TEXT("light maps"), TEXT("surfaces"), TEXT("vertices"), TEXT("nodes"), TEXT("hulls"), TEXT("branches") };
 	INT Repaired[FIX_MAX]={0};
 
-	// An index that is in an array of Num elements, or else is something harmless.
+	// Settle an index into an array of Num elements: Else stands for none.
 	auto Limit = [&Repaired]( INT Kind, auto& Index, INT Num, INT Else )
 	{
 		if( Index!=Else && (Index<0 || Index>=Num) )
@@ -448,7 +447,7 @@ void UModel::CheckLoaded()
 		Limit( FIX_Surf, Surf.iLightMap, LightMap.Num(), INDEX_NONE );
 	}}
 
-	// Nodes. Of the vertices only those of a node count: the pool of a map has others, with numbers of an earlier build.
+	// Nodes, and the vertices that they use.
 	{for( INT i=0; i<Nodes.Num(); i++ )
 	{
 		FBspNode& Node = Nodes(i);
@@ -497,8 +496,7 @@ void UModel::CheckLoaded()
 		}
 	}}
 
-	// The nodes are a tree: every node has one place in it, or none, and no way down is so long that following it would
-	// use up the stack.
+	// The nodes form a tree.
 	if( Nodes.Num() )
 	{
 		TArray<BYTE> Placed;

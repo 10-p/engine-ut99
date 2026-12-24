@@ -36,7 +36,7 @@ void* ResolveThreadEntry( void* Arg )
 		appSprintf( Info->Error, TEXT("Network device not initialized") );
 	}
 #else
-	// Several names can be on their way at once, each in a thread, so nothing static may be used here.
+	// Each name is looked up in a thread of its own.
 	ANSICHAR Name[ARRAY_COUNT(Info->HostName)];
 	for( INT n=0; n<ARRAY_COUNT(Name); n++ )
 		Name[n] = ToAnsi( Info->HostName[n] );

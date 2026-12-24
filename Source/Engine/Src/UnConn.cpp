@@ -481,7 +481,7 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 			Bunch.ChIndex      = Reader.ReadInt( MAX_CHANNELS );
 			if( Bunch.ChIndex>=MAX_CHANNELS )
 			{
-				// The number's bits can hold more than there are channels.
+				// No such channel.
 				debugf( NAME_DevNet, TEXT("Bunch for channel %i ignored"), Bunch.ChIndex );
 				return;
 			}
@@ -555,7 +555,7 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 					// Channel refused, so close it, flush it, and delete it.
 					guard(NotifyAcceptingRefused);
 
-					// What is refused has been received all the same: the next channel of this index would wait for it.
+					// A refused bunch counts as received.
 					if( Bunch.bReliable )
 						InReliable[Bunch.ChIndex] = Bunch.ChSequence;
 					FOutBunch CloseBunch( Channel, 1 );

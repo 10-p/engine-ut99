@@ -258,7 +258,7 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 		}
 		if( NumInRec>=RELIABLE_BUFFER )
 		{
-			// More bunches wait than a peer can have in flight.
+			// The queue is full.
 			debugf( NAME_DevNet, TEXT("Channel %i has too many bunches out of order; closing the connection"), ChIndex );
 			Connection->State = USOCK_Closed;
 			return;
@@ -555,8 +555,7 @@ void UActorChannel::Init( UNetConnection* InConnection, INT InChannelIndex, INT 
 }
 
 //
-// Whether the server takes a client's call now: a new start of the map once the match has ended for that player
-// (the script only has the client check it), and one path marker a second.
+// Whether a client's call is taken now: a new start of the map after the match, and one path marker a second.
 //
 UBOOL UActorChannel::AcceptsCall( FName Message )
 {
@@ -600,7 +599,7 @@ void UActorChannel::Close()
 }
 
 //
-// The actor is gone: nothing that still arrives for it is of use.
+// The channel goes on without its actor.
 //
 void UActorChannel::LoseActor()
 {
@@ -647,7 +646,7 @@ void UActorChannel::Destroy()
 	guard(DestroyChannelActor);
 	if( Connection->Driver->ServerConnection )
 	{
-		// A channel that was refused while the level was not there yet has none.
+		// A channel without a level has no actor.
 		check(!Actor || Actor->IsValid());
 		check(!Actor || Level);
 		check(!Level || Level->IsValid());
@@ -764,7 +763,7 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		AActor* InActor = Cast<AActor>( Object );
 		if( InActor && ((!InActor->bStatic && !InActor->bNoDelete) || InActor->GetLevel()!=Level) )
 		{
-			// A server names only the level's own lasting actors; others it describes by their class.
+			// An actor is one of the level's own, or described by its class.
 			GWarn->Logf(TEXT("Received invalid actor %s"),InActor->GetFullName());
 			Broken = 1;
 			return;
@@ -847,7 +846,7 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				Bunch << Element;
 			if( Element >= It->ArrayDim )
 			{
-				// The property has no such element: a bad actor bunch.
+				// No such element.
 				debugf( NAME_DevNet, TEXT("Received element %i of %s[%i] in %s"), Element, It->GetName(), It->ArrayDim, Actor->GetFullName() );
 				Broken     = 1;
 				FieldCache = NULL;
@@ -912,12 +911,12 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		}
 		unguard;
 
-		// An owner chain that comes back to the actor would never end.
+		// An owner chain has an end.
 		for( AActor* Top=Actor->Owner; Top; Top=Top->Owner )
 			if( Top==Actor )
 				{Actor->Owner = NULL; break;}
 
-		// Process important changed properties. They can lead to the end of the actor, as a call can.
+		// Process important changed properties. This may end the actor.
 		Actor->PostNetReceive();
 		if( !Actor )
 			return;
@@ -987,7 +986,7 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				if( Destruct->Offset < Function->ParmsSize )
 					Destruct->DestroyValue( Parms + Destruct->Offset );}
 			Mark.Pop();
-			// The call may have destroyed the actor, which took it from this channel.
+			// The call may have ended the actor.
 			if( !Actor )
 				return;
 

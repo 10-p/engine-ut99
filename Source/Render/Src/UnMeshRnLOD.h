@@ -578,7 +578,7 @@ void URender::DrawLodMesh
 		UTexture* EnvironmentMap = NULL;
 		check(Mesh->Textures.Num()<=ARRAY_COUNT(TextureInfo));
 		for( INT i=Mesh->Textures.Num(); i<ARRAY_COUNT(Textures); i++ )
-			Textures[i] = NULL;	// A triangle can ask for one that the mesh does not have.
+			Textures[i] = NULL;
 		appMemzero( SkinFlags, sizeof(SkinFlags) );
 		for( INT m=0; m<Mesh->Materials.Num(); m++ )
 			if( Mesh->Materials(m).TextureIndex<ARRAY_COUNT(SkinFlags) )

@@ -16,7 +16,7 @@
 IMPLEMENT_CLASS(AMutator);
 #endif
 
-// Script of a remote server may neither write files nor start programs. Refusals are logged once.
+// Not while playing on a server; logged once.
 static UBOOL RefusedOnClient()
 {
 	static UBOOL Logged=0;
@@ -231,8 +231,7 @@ void AStatLog::execGetPlayerChecksum( FFrame& Stack, RESULT_DECL )
 }
 
 //
-// The files and checksums that are open. LogAr and Context are variables of the script, which can hold any number:
-// one that is not in here is none.
+// The files and checksums that are open; LogAr and Context are their handles.
 //
 static TArray<PTRINT> GOpenLogs, GOpenContexts;
 static FArchive* OpenLog( PTRINT LogAr )

@@ -10,7 +10,7 @@ Revision history:
 	Coder/decoder base class.
 -----------------------------------------------------------------------------*/
 
-// Decode returns 0 for data that is damaged. It comes from downloads, so nothing in it can be relied on.
+// Decode returns whether it could decode the data.
 class FCodec
 {
 public:

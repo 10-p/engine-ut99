@@ -17,7 +17,7 @@
 -----------------------------------------------------------------------------*/
 
 //
-// Whether the ini file silences a kind of message. An error is none: whoever reports one relies on the game to end.
+// Whether the ini file silences a kind of message. Errors are always reported.
 //
 static UBOOL IsSilenced( const FOutputDevice* Out, EName Event )
 {
@@ -231,7 +231,6 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 	Ar << AR_INDEX(SaveNum);
 	if( Ar.IsLoading() )
 	{
-		// The length may be bad data, or have no positive value.
 		INT Num = Abs(SaveNum);
 		if( SaveNum==(INT)0x80000000 || Ar.ValidCount(Num)!=Num )
 		{
@@ -239,7 +238,7 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 			A.Empty();
 			return Ar;
 		}
-		// The text grows with the characters that arrive, and ends in a zero.
+		// The text grows as it is read, and ends in a zero.
 		((TArray<TCHAR>&)A).Empty( Min(Num,4096) );
 		if( SaveNum>=0 )
 			for( INT i=0; i<Num && !Ar.IsError(); i++ )
@@ -1470,7 +1469,7 @@ TryAgain:
 		if( !Optional )
 		{
 			debugf( NAME_Localization, TEXT("No localization: %s.%s.%s (%s)"), Package, Section, Key, LangExt );
-			// Names from scripts can be longer than the result.
+			// The result holds 1024 characters.
 			appStrncpy( Result, *FString::Printf( TEXT("<?%s?%s.%s.%s?>"), LangExt, Package, Section, Key ), 1024 );
 		}
 	}
@@ -1526,13 +1525,19 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 //
 CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key )
 {
-	return
-		appServerScript()
-	&&	(	appStricmp( Section, TEXT("Core.System") )==0
-		||	appStricmp( Section, TEXT("Engine.StatLog") )==0
-		||	appStrnicmp( Key, TEXT("LocalBatcher"), 12 )==0
-		||	appStrnicmp( Key, TEXT("WorldBatcher"), 12 )==0
-		||	appStricmp( Key, TEXT("CdPath") )==0 );
+	guard(appIsProtectedSetting);
+	static const TCHAR* const Sections[] = { TEXT("Core.System"), TEXT("Engine.StatLog"), TEXT("UWeb."), TEXT("UTServerAdmin.") };
+	static const TCHAR* const Keys    [] = { TEXT("LocalBatcher"), TEXT("WorldBatcher"), TEXT("CdPath"), TEXT("AdminPassword"), TEXT("ServerActors"), TEXT("ServerPackages"), TEXT("ProxyServer") };
+	if( !appServerCommand() )
+		return 0;
+	for( INT i=0; i<ARRAY_COUNT(Sections); i++ )
+		if( appStrnicmp( Section, Sections[i], appStrlen(Sections[i]) )==0 )
+			return 1;
+	for( INT i=0; i<ARRAY_COUNT(Keys); i++ )
+		if( appStrnicmp( Key, Keys[i], appStrlen(Keys[i]) )==0 )
+			return 1;
+	return 0;
+	unguard;
 }
 
 //
@@ -1562,12 +1567,11 @@ CORE_API FString appConfigFileName( const TCHAR* Name )
 }
 
 //
-// Whether a path stays in the folder of the game: it is relative to System and goes up only once, at its start.
+// Whether a path is in the game's folder: relative to System, and up once at most.
 //
 CORE_API UBOOL appIsGamePath( const TCHAR* Path )
 {
 	guard(appIsGamePath);
-	// An ini gives a value in quotes back without them.
 	if( *Path=='/' || *Path=='\\' || appStrchr(Path,':') || appStrchr(Path,'"') )
 		return 0;
 	for( INT Part=0; ; Part++ )
@@ -1620,7 +1624,7 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 		UBOOL Allowed = Part.Len()!=0;
 		for( INT i=0; i<ARRAY_COUNT(Options) && Allowed; i++ )
 		{
-			// With its quotes and without: which of them the new process sees depends on the system.
+			// With its quotes and without.
 			for( INT Raw=0; Raw<2; Raw++ )
 			{
 				for( const TCHAR* Found=appStrfind(Raw ? *Part : *Text,Options[i]); Found && Allowed; Found=appStrfind(Found+1,Options[i]) )
@@ -1948,7 +1952,7 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out, INT Ex
 	// If using non-default language, search for internationalized version.
 	UBOOL International = (appStricmp(UObject::GetLanguage(),TEXT("int"))!=0);
 
-	// Out holds 256 characters: a longer path is cut, and names no file.
+	// Out holds 256 characters.
 	// Try file as specified.
 	appStrncpy( Out, In, 256 );
 	if( GFileManager->FileSize( Out ) >= 0 && appPackageFileIsTheOneAsked( Out, Guid, ExpectedSize ) )

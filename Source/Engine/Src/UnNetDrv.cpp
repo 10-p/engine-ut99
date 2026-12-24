@@ -272,7 +272,7 @@ void UNetDriver::NotifyActorDestroyed( AActor* ThisActor )
 		}
 	}
 
-	// On a client, a script of its own or another channel for the same actor can have destroyed it.
+	// A client's channels for the actor go on without it.
 	if( ServerConnection )
 	{
 		for( INT i=0; i<ServerConnection->OpenChannels.Num(); i++ )

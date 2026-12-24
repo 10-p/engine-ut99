@@ -375,7 +375,7 @@ class ENGINE_API UTexture : public UBitmap
 	INT DefaultLOD();
 	void CheckDrawn( INT MinSize, INT MaxSize );
 
-	// Whether the first picture has palette indices for the size that the texture says it has, rows found by the bits included.
+	// Whether the first picture holds palette indices in the texture's size.
 	UBOOL HasTexels()
 	{
 		return	Format==TEXF_P8 && Mips.Num() && USize>0 && VSize>0 && Mips(0).USize==USize && Mips(0).VSize==VSize
@@ -395,7 +395,7 @@ class ENGINE_API UTexture : public UBitmap
 // Information about a locked texture. Used for ease of rendering.
 //
 enum {MAX_MIPS=12};
-enum {MAX_TEXTURE_BITS=13, MAX_TEXTURE_SIZE=1<<MAX_TEXTURE_BITS};	// What a file can ask for.
+enum {MAX_TEXTURE_BITS=13, MAX_TEXTURE_SIZE=1<<MAX_TEXTURE_BITS};	// The largest side of a picture.
 struct ENGINE_API FTextureInfo
 {
 	friend class UBitmap;

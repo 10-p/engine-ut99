@@ -285,7 +285,7 @@ class CORE_API ULinker : public UObject
 	}
 
 	// ULinker interface.
-	// Whether the tables refer to entries that exist, and to data inside of the file. Everything after loading them relies on it.
+	// Whether the import and export tables fit together and the file.
 	UBOOL AreTablesValid( INT TotalSize ) const
 	{
 		guard(ULinker::AreTablesValid);
@@ -295,7 +295,7 @@ class CORE_API ULinker : public UObject
 			const FObjectImport& I = ImportMap(i);
 			if( I.PackageIndex>0 || I.PackageIndex<-ImportMap.Num() )
 				return 0;
-			// Only packages are in nothing. An entry with an empty name is not needed here and is never loaded.
+			// Only packages are in nothing. An entry with an empty name is not needed here.
 			if
 			(	I.PackageIndex==0
 			&&	I.ClassPackage!=NAME_None && I.ClassName!=NAME_None && I.ObjectName!=NAME_None
@@ -313,7 +313,7 @@ class CORE_API ULinker : public UObject
 				return 0;
 		}
 
-		// No object is inside of itself.
+		// The chains of outers.
 		for( i=0; i<ImportMap.Num(); i++ )
 			for( j=ImportMap(i).PackageIndex, Depth=0; j; j=ImportMap(-j-1).PackageIndex )
 				if( ++Depth>1000 )
@@ -433,7 +433,7 @@ class ULinkerLoad : public ULinker, public FArchive
 				throw( LocalizeError("Aborted") );
 		unguard;
 
-		// The tables must fit the file. The sizes are those of the shortest entry of each table.
+		// The sizes are those of the shortest entry of each table.
 		if
 		(	ArIsError
 		||	!TableFits( Summary.NameCount,   Summary.NameOffset,   5  )
@@ -483,7 +483,6 @@ class ULinkerLoad : public ULinker, public FArchive
 		}
 		unguard;
 
-		// Everything after this relies on the tables.
 		if( ArIsError || !AreTablesValid( Loader->TotalSize() ) )
 			return;
 		Success = 1;
@@ -877,7 +876,7 @@ private:
 	{
 		guard(ULinkerLoad::CreateExport);
 
-		// An object can need another first, but not itself.
+		// How deep objects need each other.
 		enum {MAX_DEPTH=512};
 		static INT Depth=0;
 		struct FDeeper
@@ -1097,7 +1096,7 @@ private:
 		guard(ULinkerLoad::Serialize);
 		if( !Success && Length>Loader->TotalSize()-Loader->Tell() )
 		{
-			// The header or a table runs past the end of the file.
+			// Past the end of the file.
 			ArIsError = 1;
 			appMemzero( V, Length );
 			return;
@@ -1125,7 +1124,7 @@ private:
 
 		if( !Success && !NameMap.IsValidIndex(NameIndex) )
 		{
-			// A table names an entry that does not exist.
+			// No such entry.
 			ArIsError = 1;
 			Name      = NAME_None;
 			return *this;

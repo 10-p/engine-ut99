@@ -184,7 +184,7 @@ IMPLEMENT_CLASS(USound);
 -----------------------------------------------------------------------------*/
 
 //
-// Find a part of a wave file. Size gets how much of it is really there, whatever the file says. NULL if there is none.
+// Find a part of a wave file and its size. NULL if there is none.
 //
 static BYTE* FindWaveChunk( TArray<BYTE>& WavData, DWORD Id, INT& Size )
 {
@@ -323,7 +323,7 @@ UBOOL FWaveModInfo::ReadWaveInfo( TArray<BYTE>& WavData )
 		return 0;
 	pMasterSize = &RiffHdr->ChunkLen;
 
-	// The format and the samples have to be there.
+	// The format and the samples.
 	INT Size;
 	FFormatChunk* FmtChunk = (FFormatChunk*)FindWaveChunk( WavData, mmioFOURCC('f','m','t',' '), Size );
 	if( !FmtChunk || Size < (INT)STRUCT_OFFSET(FFormatChunk,cbSize) )	// Plain files end before that.

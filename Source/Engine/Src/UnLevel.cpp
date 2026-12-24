@@ -220,8 +220,7 @@ void ULevel::Serialize( FArchive& Ar )
 }
 
 //
-// Open a loaded chain of actors that comes back to one it has passed: whoever follows it looks for its end. Returns whether
-// it did.
+// Open a chain of actors that comes back to itself. Returns whether it did.
 //
 template <class T> static UBOOL EndChain( T* First, T* T::*Next )
 {
@@ -248,7 +247,7 @@ template <class T> static UBOOL EndChain( T* First, T* T::*Next )
 }
 
 //
-// Whether a loaded level has what every use of a level counts on: its LevelInfo at the front, and a model.
+// Whether a level can be played: it has its LevelInfo at the front, and a model.
 //
 UBOOL ULevel::IsPlayable()
 {
@@ -256,7 +255,7 @@ UBOOL ULevel::IsPlayable()
 }
 
 //
-// Repair the numbers and links of loaded actors that native code follows without a look.
+// Settle a level's numbers and links after loading.
 //
 void ULevel::CheckLoaded()
 {
@@ -484,6 +483,11 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		FURL URL;
 		if( ParseToken( Cmd, URL.Map, 0 ) )
 		{
+			if( appServerCommand() && !appIsGamePath( *URL.Map ) )
+			{
+				Ar.Logf( TEXT("%s is outside of the game's folders"), *URL.Map );
+				return 1;
+			}
 			if( GetLevelInfo()->NetMode!=NM_Client && !GetLinker() )
 			{
 				Ar.Log( TEXT("A level that comes from a saved game cannot be recorded") );
@@ -524,7 +528,7 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			if( DemoPos != -1 )
 				Temp = Temp.Left(DemoPos) + Temp.Mid(DemoPos+4);
 			FURL URL(NULL, *Temp, TRAVEL_Absolute);
-			if( appServerScript() && (!appIsGamePath( *Temp ) || !appIsGamePath( *URL.Map )) )
+			if( appServerCommand() && (!appIsGamePath( *Temp ) || !appIsGamePath( *URL.Map )) )
 			{
 				Ar.Logf( TEXT("%s is outside of the game's folders"), *Temp );
 				return 1;
@@ -882,7 +886,7 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 		}
 		else if( ParseCommand(&Text,TEXT("JOIN")) && !Connection->Actor )
 		{
-			// Only a player whose login passed may join.
+			// Joining follows the login.
 			if( !Connection->LoggedIn )
 			{
 				debugf( NAME_DevNet, TEXT("Join without login refused") );

@@ -256,7 +256,7 @@ const TCHAR* UObject::GetPathName( UObject* StopOuter, TCHAR* Str ) const
 	TCHAR* Result = Str ? Str : appStaticString1024();
 	if( this!=StopOuter )
 	{
-		// The result has room for this many names and that of a class. Of an object that is inside of more, the inner ones are named.
+		// Names up to 14 objects, the inner ones.
 		enum {MAX_NAMES=14};
 		const UObject* Chain[MAX_NAMES];
 		INT Num=0;
@@ -521,7 +521,7 @@ void UObject::Serialize( FArchive& Ar )
 			Ar << StateFrame->ProbeMask;
 			Ar << StateFrame->LatentAction;
 			if( Ar.IsLoading() && !IsPollFunction(StateFrame->LatentAction) )
-				StateFrame->LatentAction = 0;	// It is called by its number.
+				StateFrame->LatentAction = 0;
 			if( StateFrame->Node )
 			{
 				Ar.Preload( StateFrame->Node );
@@ -875,8 +875,7 @@ void UObject::LoadLocalized( UBOOL Propagate, UClass* Class )
 //warning: Must be safe on class-default metaobjects.
 //!!may benefit from hierarchical propagation, deleting keys that match superclass...not sure what's best yet.
 //
-// The settings that name programs to start and folders to write and clean: script of a server does not save them, and
-// SET never changes them (a key binding such script has saved may hold the command).
+// The settings of the game's folders and of the programs for the logs: SET leaves them to the ini.
 static UBOOL IsKeptSection( const TCHAR* Section )
 {
 	return !appStricmp(Section,TEXT("Core.System")) || !appStricmp(Section,TEXT("Engine.StatLog"));
@@ -1198,7 +1197,7 @@ void UObject::InitClassDefaultObject( UClass* InClass )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
-	if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) )
+	if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) || appIsProtectedSetting(Property->GetOwnerClass()->GetPathName(),Property->GetName()) )
 		return;
 
 	// Apply to existing objects of the class, with notification.
@@ -1794,6 +1793,8 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 					Str++;
 				if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) )
 					Ar.Logf( NAME_ExecWarning, TEXT("%s can only be changed in the ini file"), PropertyName );
+				else if( appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), PropertyName ) )
+					Ar.Logf( NAME_ExecWarning, TEXT("%s cannot be changed while playing on a server, after one has sent a package, or from a key"), PropertyName );
 				else
 					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
 			}
@@ -2025,7 +2026,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 -----------------------------------------------------------------------------*/
 
 //
-// Drop a loaded reference to an object of another kind than C++ takes it for.
+// Settle a loaded reference: an object of the expected kind, or none.
 //
 void UObject::CheckReference( UObject*& Object, UClass* Expected )
 {
@@ -2171,7 +2172,7 @@ ULinkerLoad* UObject::GetPackageLinker
 			Result = new ULinkerLoad( InOuter, NewFilename, LoadFlags );
 			if( !Result->Success )
 			{
-				// The file's header or tables are bad.
+				// Not a package that can be used.
 				delete Result;
 				Result = NULL;
 				FString Why = FString::Printf( LocalizeError("BinaryFormat"), NewFilename );
@@ -2734,7 +2735,7 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	check(Filename);
 	DWORD Time=0; clock(Time);
 
-	// The level of a server is not kept: its script would come back with it in a later game.
+	// A server's level is not saved.
 	UPackage* Package = Cast<UPackage>( InOuter );
 	if( !GIsEditor && (GIsRemoteClient || (Package && (Package->PackageFlags & PKG_Unsecure))) )
 	{

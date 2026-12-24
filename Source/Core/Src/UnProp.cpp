@@ -676,8 +676,8 @@ void UObjectProperty::SerializeItem( FArchive& Ar, void* Value ) const
 	guardSlow(UObjectProperty::SerializeItem);
 	Ar << *(UObject**)Value;
 
-	// C++ uses the variables of its own classes as what they are declared. Those of other classes only script sees,
-	// and there are maps that keep a class in a variable for an object.
+	// The variables of C++'s own classes hold objects of the declared kind. Some maps keep a class in a script's variable for
+	// an object.
 	if( *(UObject**)Value && PropertyClass && Ar.IsLoading() )
 	{
 		UClass* Owner = ((UObjectProperty*)this)->GetOwnerClass();
@@ -752,7 +752,7 @@ const TCHAR* UObjectProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT P
 			UClass* ObjectClass = FindObject<UClass>( ANY_PACKAGE, Temp );
 			if( !ObjectClass )
 				return NULL;
-			// The text names the kind, which has to be one that C++ and script expect here.
+			// An object of the kind that the property holds.
 			UObject* Object = StaticFindObject( ObjectClass, ANY_PACKAGE, Other );
 			*(UObject**)Data = Object && Object->IsA(PropertyClass) ? Object : NULL;
 			if( !*(UObject**)Data )

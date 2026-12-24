@@ -55,7 +55,7 @@ void UMesh::Serialize( FArchive& Ar )
 }
 
 //
-// The counts of a mesh come from a file, and what draws it relies on them.
+// Settle a mesh's counts after loading.
 //
 void UMesh::CheckLoaded()
 {
@@ -74,7 +74,7 @@ void UMesh::CheckLoaded()
 	for( INT i=0; i<AnimSeqs.Num(); i++ )
 		if( AnimSeqs(i).NumFrames<1 )
 		{
-			// Frames are divided by the length of the sequence.
+			// A sequence has a frame at least.
 			debugf( NAME_Warning, TEXT("%s has %i frames in the sequence %s"), GetFullName(), AnimSeqs(i).NumFrames, *AnimSeqs(i).Name );
 			AnimSeqs(i).NumFrames = 1;
 		}
@@ -90,7 +90,7 @@ INT UMesh::GetFrameOffset( INT Frame ) const
 }
 
 //
-// Make sure that the frames and the triangles are loaded, and that there is what the counts say.
+// Load the frames and the triangles, and settle them once.
 //
 void UMesh::LoadFrames()
 {
