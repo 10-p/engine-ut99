@@ -790,7 +790,6 @@ UBOOL UViewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		TCHAR Filename[64];
 		if( ParseToken( Cmd, Filename, ARRAY_COUNT(Filename), 0 ) )
 		{
-			// A server's script runs files in the folders of the game only.
 			if( !appServerScript() || appIsGamePath( Filename ) )
 				ExecMacro( Filename, Ar );
 			else
