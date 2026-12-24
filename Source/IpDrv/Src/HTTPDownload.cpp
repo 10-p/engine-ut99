@@ -100,6 +100,16 @@ void UHTTPDownload::ReceiveFile( UNetConnection* InConnection, INT InPackageInde
 	else
 		DownloadURL = FURL( &Base, *(StrURL + File), TRAVEL_Relative );
 
+	// A control character would end the request line and start another: no URL has one.
+	FString Whole = DownloadURL.String();
+	for( const TCHAR* Ch=*Whole; *Ch; Ch++ )
+		if( (BYTE)*Ch < ' ' )
+		{
+			DownloadError( LocalizeError(TEXT("ConnectionFailed"),TEXT("Engine")) );
+			HTTPState = HTTP_Closed;
+			return;
+		}
+
 #ifdef __EMSCRIPTEN__
 	// No sockets and no resolver in a browser: fetch through GWebHttp, or fail at once.
 	WebReceiveFile();

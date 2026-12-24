@@ -83,10 +83,13 @@ public:
 		while( !In.AtEnd() )
 		{
 			INT First, Last;
-			if( In.TotalSize()-In.Tell()<3*(INT)sizeof(INT) )
+			if( In.TotalSize()-In.Tell() < 12 )
 				return 0;
 			In << DecompressLength << First << Last;
-			if( DecompressLength<0 || DecompressLength>MAX_BUFFER_SIZE || DecompressLength>=In.TotalSize()-In.Tell() || First<0 || First>DecompressLength )
+			// The block holds one byte more than its length, and both indices are in it.
+			if
+			(	DecompressLength<0 || DecompressLength>MAX_BUFFER_SIZE || DecompressLength>=In.TotalSize()-In.Tell()
+			||	First<0 || First>DecompressLength || Last<0 || Last>DecompressLength )
 				return 0;
 			In.Serialize( &DecompressBuffer(0), ++DecompressLength );
 			for( i=0; i<257; i++ )
@@ -123,7 +126,7 @@ class FCodecRLE : public FCodec
 {
 private:
 	enum {RLE_LEAD=5};
-	UBOOL EncodeEmitRun( FArchive& Out, BYTE Char, BYTE Count )
+	void EncodeEmitRun( FArchive& Out, BYTE Char, BYTE Count )
 	{
 		for( INT Down=Min<INT>(Count,RLE_LEAD); Down>0; Down-- )
 			Out << Char;
@@ -221,18 +224,19 @@ private:
 				Writer << B;
 			}
 		}
-		// A table for bytes is never deeper than the number of bytes there are.
-		UBOOL ReadTable( FBitReader& Reader, INT Depth=0 )
+		// Reads a tree of at most 256 leaves, no deeper than the number of bytes there are; returns whether it is one.
+		UBOOL ReadTable( FBitReader& Reader, INT& Leaves, INT Depth=0 )
 		{
 			if( Depth>255 || Reader.AtEnd() )
 				return 0;
 			if( Reader.ReadBit() )
 			{
-				Child.AddZeroed( 2 );
-				for( INT i=0; i<Child.Num(); i++ )
+				if( ++Leaves > 256 )
+					return 0;
+				for( INT i=0; i<2; i++ )
 				{
-					Child( i ) = new FHuffman( -1 );
-					if( !Child( i )->ReadTable( Reader, Depth+1 ) )
+					Child.AddItem( new FHuffman( -1 ) );
+					if( !Child( i )->ReadTable( Reader, Leaves, Depth+1 ) )
 						return 0;
 				}
 			}
@@ -311,7 +315,7 @@ public:
 	UBOOL Decode( FArchive& In, FArchive& Out )
 	{
 		guard(FCodecHuffman::Decode);
-		INT Total=0;
+		INT Total=0, Leaves=1;
 		if( In.TotalSize()-In.Tell()<=(INT)sizeof(Total) )
 			return 0;
 		In << Total;
@@ -319,7 +323,10 @@ public:
 		In.Serialize( &InArray(0), InArray.Num() );
 		FBitReader Reader( &InArray(0), InArray.Num()*8 );
 		FHuffman Root(-1);
-		if( !Root.ReadTable( Reader ) || Total<0 || Total>MAX_DECODED_SIZE || (Root.Ch!=-1 && Total>0x100000) )	// A single letter takes no bits.
+		if( !Root.ReadTable( Reader, Leaves ) )
+			return 0;
+		// Every symbol takes a bit or more. A tree of one leaf takes none, and no encoder writes one for data.
+		if( Total<0 || Total>MAX_DECODED_SIZE || (SQWORD)Total>(SQWORD)InArray.Num()*8 || (Total>0 && Root.Ch!=-1) )
 			return 0;
 		while( Total-- > 0 )
 		{

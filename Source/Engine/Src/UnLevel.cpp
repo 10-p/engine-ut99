@@ -825,10 +825,10 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 		else if( ParseCommand(&Text,TEXT("SKIP")) )
 		{
 			// v436: the client skipped an optional package (F10); drop it from the package map so
-			// the client is not expected to have it.
+			// the client is not expected to have it. A joined player's map is in use and stays.
 			FGuid Guid(0,0,0,0);
 			Parse( Text, TEXT("GUID=" ), Guid );
-			if( Connection->PackageMap )
+			if( Connection->PackageMap && !Connection->Actor )
 				for( INT i=0; i<Connection->PackageMap->List.Num(); i++ )
 					if( Connection->PackageMap->List(i).Guid==Guid )
 					{

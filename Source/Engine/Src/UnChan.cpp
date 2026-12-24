@@ -926,8 +926,10 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		// batch of replicated properties has arrived.
 		if( bJustSpawned )
 		{
-			Actor->eventPostNetBeginPlay();
 			bJustSpawned = 0;
+			Actor->eventPostNetBeginPlay();
+			if( !Actor )
+				return;
 		}
 
 		// Handle function calls.
@@ -1283,7 +1285,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 	check(!Closing);
 	if( OpenedLocally )
 	{
-		// Receiving a file sent from the other side: hand it to the download manager.
+		// Receiving a file sent from the other side: hand it to the download manager, unless that is gone.
 		if( Download )
 			Download->ReceiveData( Bunch.GetData(), Bunch.GetNumBytes() );
 		return;
@@ -1298,18 +1300,17 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			if( !Bunch.IsError() && appStricmp(*Cmd,TEXT("SKIP"))==0 )
 			{
 				debugf( TEXT("User skipped download of '%s'"), SrcFilename );
-				// Another channel may have removed one meanwhile, so the place in the list is looked up.
-				for( INT i=0; i<Connection->PackageMap->List.Num(); i++ )
-				{
-					if( Connection->PackageMap->List(i).Guid==SendGuid )
-					{
-						Connection->PackageMap->List.Remove( i );
-						break;
-					}
-				}
+				// The package leaves the map of a player who has not joined; a joined player's map is in use. Another
+				// channel may have removed one meanwhile, so the place in the list is looked up.
+				TArray<FPackageInfo>& List = Connection->PackageMap->List;
+				if( !Connection->Actor )
+					for( INT i=0; i<List.Num(); i++ )
+						if( List(i).Guid==SendGuid )
+							{List.Remove( i ); break;}
 				delete SendFileAr;
 				SendFileAr = NULL;
-				return;
+				if( Bunch.bClose )
+					return;
 			}
 		}
 		else
@@ -1349,7 +1350,13 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 		}
 	}
 
-	// Illegal request; refuse it by closing the channel.
+	// Illegal request, or one more on a channel that serves one; stop any transfer and refuse it by closing the
+	// channel.
+	if( SendFileAr )
+	{
+		delete SendFileAr;
+		SendFileAr = NULL;
+	}
 	debugf( NAME_DevNet, LocalizeError("NetInvalid") );
 	FOutBunch RefuseBunch( this, 1 );
 	SendBunch( &RefuseBunch, 0 );
