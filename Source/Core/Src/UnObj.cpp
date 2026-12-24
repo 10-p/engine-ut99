@@ -2001,9 +2001,6 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 -----------------------------------------------------------------------------*/
 
 //
-// Safe load error-handling.
-//
-//
 // Drop a loaded reference to an object of another kind than C++ takes it for.
 //
 void UObject::CheckReference( UObject*& Object, UClass* Expected )
@@ -2016,6 +2013,10 @@ void UObject::CheckReference( UObject*& Object, UClass* Expected )
 	}
 	unguardSlow;
 }
+
+//
+// Safe load error-handling.
+//
 void UObject::SafeLoadError( DWORD LoadFlags, const TCHAR* Error, const TCHAR* Fmt, ... )
 {
 	// Variable arguments setup.
