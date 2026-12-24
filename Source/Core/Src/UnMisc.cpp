@@ -1503,11 +1503,6 @@ CORE_API const TCHAR* Localize( const TCHAR* Section, const TCHAR* Key, const TC
 		return Result;
 	}
 	LangExt = LangExt ? LangExt : UObject::GetLanguage();
-	if( appServerScript() )
-	{
-		Package = appFileNameOnly( Package );
-		LangExt = appFileNameOnly( LangExt );
-	}
 	const TCHAR* Stem = Package;
 	UBOOL LookedOutside = 0;
 TryAgain:
@@ -1900,9 +1895,6 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
 
 	// Callers' results hold as many characters as Temp.
 	if( appStrlen(In)>=ARRAY_COUNT(Temp) )
-		return 0;
-
-	if( !GIsEditor && (In[0]=='/' || In[0]=='\\') && (In[1]=='/' || In[1]=='\\') )
 		return 0;
 
 	// Don't return it if it's a library.

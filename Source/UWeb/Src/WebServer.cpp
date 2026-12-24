@@ -185,7 +185,7 @@ void UWebResponse::execIncludeBinaryFile( FFrame& Stack, RESULT_DECL )
 		debugf( NAME_Log, TEXT("WebServer: Dangerous characters in filename: %s"), *Filename );//!!localize!!
 		return;
 	}
-	if( IncludePath == TEXT("") || appServerScript() )
+	if( IncludePath == TEXT("") )
 	{
 		debugf( NAME_Log, TEXT("WebServer: Bad IncludePath: %s"), *IncludePath);//!!localize!!
 		return;
@@ -215,7 +215,7 @@ void UWebResponse::execIncludeUHTM( FFrame& Stack, RESULT_DECL )
 		debugf( NAME_Log, TEXT("WebServer: Dangerous characters in filename: %s"), *Filename );//!!localize!!
 		return;
 	}
-	if( IncludePath == TEXT("") || appServerScript() )
+	if( IncludePath == TEXT("") )
 	{
 		debugf( NAME_Log, TEXT("WebServer: Bad IncludePath: %s"), *IncludePath);//!!localize!!
 		return;

@@ -150,7 +150,7 @@ system and the network transport at run time.
   Leaving fullscreen gives the window back its size. The web and Android builds do not read the key. A new size or
   renderer that script asks for while a frame is drawn waits for the next tick; `GetCurrentRes` already gives that size.
 - **Script on a client.** On a remote server, and until the game exits once a package came from one, script has no
-  `RELAUNCH`, commandlets, stat logs and UWeb pages, saves settings to plain ini names in `System`, and gives `DEMOREC` a
+  `RELAUNCH`, commandlets and stat logs, saves settings to plain ini names in `System`, and gives `DEMOREC` a
   file name without a folder. A server, a local game and installed packages are not limited (`appServerScript()`).
 - **`set`, `RELAUNCH` and `start`.** Bound to a key, `set` leaves `[Core.System]` and `[Engine.StatLog]` alone.
   `RELAUNCH` is typed or called by script, not bound to a key, and takes `LOG=`, `INI=` and `USERINI=` with a plain `.log`

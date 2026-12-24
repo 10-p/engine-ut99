@@ -142,7 +142,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 		Parse( Text, TEXT("SIZE="),  Info.FileSize );
 		Parse( Text, TEXT("FLAGS="), Info.PackageFlags );
 		Parse( Text, TEXT("PKG="), PackageName, ARRAY_COUNT(PackageName) );
-		Info.Parent = CreatePackage( NULL, appFileNameOnly(PackageName) );
+		Info.Parent = CreatePackage(NULL,PackageName);
 	}
 	else if( ParseCommand(&Text,TEXT("USERFLAG")) )
 	{
@@ -198,7 +198,6 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 
 		// Parse welcome message.
 		Parse( Text, TEXT("LEVEL="), URL.Map );
-		URL.Map = FString( appFileNameOnly( *URL.Map ) );
 		ParseUBOOL( Text, TEXT("LONE="), LonePlayer );
 		Parse( Text, TEXT("CHALLENGE="), Connection->Challenge );
 
