@@ -591,7 +591,7 @@ int APawn::findRandomDest(AActor *&bestPath)
 	guard(APawn::findRandomDest);
 	int result = 0;
 	ULevel *MyLevel = GetLevel();
-	if ( MyLevel->GetLevelInfo()->NavigationPointList || !GetLevel()->ReachSpecs.Num() )
+	if ( !MyLevel->GetLevelInfo()->NavigationPointList || !MyLevel->ReachSpecs.Num() )
 	{
 		//debugf("No Paths Defined for findrandomdest for %s in state %s",GetName(), GetMainStack()->Describe() );
 		return 0;
