@@ -152,6 +152,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 		// next offer (or the built-in channel download) is used instead.
 		INT i = Connection->DownloadInfo.AddZeroed();
 		Parse( Text, TEXT("CLASS="), Connection->DownloadInfo(i).ClassName );
+		Connection->DownloadInfo(i).ClassName = FString( appFileNameOnly( *Connection->DownloadInfo(i).ClassName ) );	// of a package, by its name
 		Parse( Text, TEXT("PARAMS="), Connection->DownloadInfo(i).Params );
 		ParseUBOOL( Text, TEXT("COMPRESSION="), Connection->DownloadInfo(i).Compression );
 		Connection->DownloadInfo(i).Class = StaticLoadClass( UDownload::StaticClass(), NULL, *Connection->DownloadInfo(i).ClassName, NULL, LOAD_NoWarn|LOAD_Quiet, NULL );
