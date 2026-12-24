@@ -1592,11 +1592,40 @@ CORE_API UBOOL appIsFolderSetting( const TCHAR* Section, const TCHAR* Key )
 }
 
 //
-// Whether a setting stays as it is for the script that runs.
+// The system and the user ini that the game runs with.
 //
-CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key )
+static TCHAR GGameInis[2][256] = { TEXT(""), TEXT("") };
+
+//
+// Whether an ini file is one to start the game with: one that it runs with, or a mod's complete one.
+//
+static UBOOL IsGameIni( const TCHAR* Filename, UBOOL IsUser )
 {
-	return appServerScript() && appIsFolderSetting( Section, Key );
+	guard(IsGameIni);
+	if( appStricmp( Filename, GGameInis[IsUser] )==0 )
+		return 1;
+	if( appStricmp( Filename, TEXT("Default.ini") )==0 || appStricmp( Filename, TEXT("DefUser.ini") )==0 || GFileManager->FileSize( Filename )<=0 )
+		return 0;
+	return GConfig->GetSectionPrivate( IsUser ? TEXT("Engine.Input") : TEXT("Core.System"), 0, 1, Filename )!=NULL;
+	unguard;
+}
+
+//
+// Whether a setting stays as it is for the script that runs. Keys are saved in the game's own user ini.
+//
+CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Filename )
+{
+	guard(appIsProtectedSetting);
+	if( !appServerScript() )
+		return 0;
+	return
+		appIsFolderSetting( Section, Key )
+	||	(	Filename
+		&&	appStricmp( Section, TEXT("Engine.Input") )==0
+		&&	appStricmp( Filename, TEXT("User") )!=0
+		&&	appStricmp( Filename, TEXT("User.ini") )!=0
+		&&	appStricmp( Filename, GGameInis[1] )!=0 );
+	unguard;
 }
 
 //
@@ -1649,7 +1678,7 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 				Text += Char;
 		}
 
-		static const TCHAR* Options[] = { TEXT("LOG="), TEXT("INI="), TEXT("USERINI="), TEXT("ABSLOG="), TEXT("READINI="), TEXT("EXEC="), TEXT("CDPATH="), TEXT("INPUTTEST="), TEXT("INI:"), TEXT("ALLADMIN") };
+		static const TCHAR* Options[] = { TEXT("LOG="), TEXT("INI="), TEXT("USERINI="), TEXT("ABSLOG="), TEXT("READINI="), TEXT("EXEC="), TEXT("CDPATH="), TEXT("INPUTTEST="), TEXT("CONSOLECOMMAND="), TEXT("INI:"), TEXT("ALLADMIN") };
 		static const TCHAR* Exts   [] = { TEXT(".log"), TEXT(".ini"), TEXT(".ini") };
 		UBOOL Allowed = Part.Len()!=0;
 		for( INT i=0; i<ARRAY_COUNT(Options) && Allowed; i++ )
@@ -1668,6 +1697,8 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 					Allowed = i<ARRAY_COUNT(Exts) && Value.Right(4)==Exts[i];
 					for( const TCHAR* c=*Value; *c && Allowed; c++ )
 						Allowed = appIsAlnum(*c) || *c=='_' || *c=='-' || *c=='.';
+					if( Allowed && i )
+						Allowed = IsGameIni( *Value, i==2 || (Found-(Raw ? *Part : *Text)>=4 && appStrnicmp( Found-4, TEXT("USER"), 4 )==0) );
 				}
 			}
 		}
@@ -2151,6 +2182,8 @@ CORE_API void appInit( const TCHAR* InPackage, const TCHAR* InCmdLine, FMalloc* 
  	// Init config.
 	GConfig = ConfigFactory();
 	GConfig->Init( GIni, GUserIni, RequireConfig );
+	appStrcpy( GGameInis[0], GIni );
+	appStrcpy( GGameInis[1], GUserIni );
 	appMarkConfigVersion( GIni );
 	appMarkConfigVersion( GUserIni );
 	appApplyIniOverrides();

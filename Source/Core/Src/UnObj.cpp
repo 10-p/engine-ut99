@@ -888,7 +888,7 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
-			if( appIsProtectedSetting( Section, Key ) )
+			if( appIsProtectedSetting( Section, Key, Filename ) )
 				continue;
 			if( Array )
 			{

@@ -227,7 +227,7 @@ public:
 	void SetString( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value, const TCHAR* Filename )
 	{
 		guard(FConfigCacheIni::SetString);
-		if( appIsProtectedSetting( Section, Key ) )
+		if( appIsProtectedSetting( Section, Key, Filename ? Filename : TEXT("System") ) )
 			return;
 		FConfigFile* File = Find( Filename, 1 );
 		FConfigSection* Sec  = File->Find( Section );

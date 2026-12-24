@@ -84,7 +84,7 @@ CORE_API UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Ou
 
 // Names and addresses that come from scripts and packages.
 CORE_API UBOOL appIsFolderSetting( const TCHAR* Section, const TCHAR* Key );
-CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key );
+CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Filename=NULL );
 CORE_API const TCHAR* appFileNameOnly( const TCHAR* Path );
 CORE_API FString appConfigFileName( const TCHAR* Name );
 CORE_API FString appRelaunchParms( const TCHAR* Parms );
