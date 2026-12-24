@@ -278,17 +278,14 @@ void AActor::execGetMapName( FFrame& Stack, RESULT_DECL )
 		{
 			if( appStrstr( *GSys->Paths(i), Wildcard ) )
 			{
-				TCHAR Tmp[256]=TEXT("");
+				const TCHAR* Path = *GSys->Paths(i);
+				FString Spec;
 				if( DoCD )
-				{
-					appStrcat( Tmp, GCdPath );
-					appStrcat( Tmp, TEXT("System") PATH_SEPARATOR );
-				}
-				appStrcat( Tmp, *GSys->Paths(i) );
-				*appStrstr( Tmp, Wildcard )=0;
-				appStrcat( Tmp, *Prefix );
-				appStrcat( Tmp, Wildcard );
-				TArray<FString>	TheseNames = GFileManager->FindFiles(Tmp,1,0);
+					Spec = FString(GCdPath) + TEXT("System") PATH_SEPARATOR;
+				Spec += GSys->Paths(i).Left( appStrstr(Path,Wildcard)-Path );
+				Spec += Prefix;
+				Spec += Wildcard;
+				TArray<FString>	TheseNames = GFileManager->FindFiles(*Spec,1,0);
 				for( INT i=0; i<TheseNames.Num(); i++ )
 				{
 					INT j;
@@ -383,13 +380,9 @@ void APawn::execCheckValidSkinPackage( FFrame& Stack, RESULT_DECL )
 	}
 	else
 	{
-		// v436 exports into an unbounded 2048-character buffer; a larger one avoids an overrun on a
-		// very long ServerPackages list.
-		TCHAR PackagesText[4096];
-		appMemzero( PackagesText, sizeof(PackagesText) );
+		FString ServerPackagesText;
 		if( EngineClass->Defaults.Num() )
-			PackagesProperty->ExportText( 0, PackagesText, &EngineClass->Defaults(0), &EngineClass->Defaults(0), PPF_Localized );
-		FString ServerPackagesText = PackagesText;
+			PackagesProperty->ExportText( 0, ServerPackagesText, &EngineClass->Defaults(0), &EngineClass->Defaults(0), PPF_Localized );
 		if( SkinPack.InStr(*ServerPackagesText)==0 )
 		{
 			bProscribed = 1;
@@ -510,6 +503,12 @@ void ANavigationPoint::execdescribeSpec( FFrame& Stack, RESULT_DECL )
 	P_GET_INT_REF(distance);
 	P_FINISH;
 
+	if( !GetLevel()->ReachSpecs.IsValidIndex(iSpec) )
+	{
+		*Start = NULL;
+		*End   = NULL;
+		return;
+	}
 	FReachSpec spec = GetLevel()->ReachSpecs(iSpec);
 	*Start          = spec.Start;
 	*End            = spec.End;

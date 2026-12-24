@@ -7,6 +7,7 @@ Revision history:
 =============================================================================*/
 
 #include "UWebPrivate.h"
+#include "UnNet.h"
 
 /*-----------------------------------------------------------------------------
 	Declarations.
@@ -26,8 +27,10 @@ void UWebRequest::execDecodeBase64( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(Encoded);
 	P_FINISH;
 
-	TCHAR *Decoded = (TCHAR *)appAlloca((Encoded.Len() / 4 * 3 + 1) * sizeof(TCHAR));
-	check(Decoded);
+	// The text is what a visitor sent: of any length, and not always a multiple of four.
+	TArray<TCHAR> Buffer;
+	Buffer.AddZeroed( Encoded.Len() + 4 );
+	TCHAR *Decoded = &Buffer(0);
 
 	FString Base64Map(TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"));
 	INT ch, i=0, j=0;
@@ -136,7 +139,7 @@ void UWebRequest::execGetVariableNumber( FFrame& Stack, RESULT_DECL )
 
 	TArray<FString> List;
 	VariableMap.MultiFind( VariableName.Caps(), List );
-	if(Number >= List.Num())
+	if(Number < 0 || Number >= List.Num())
 		*(FString*)Result = DefaultValue;
 	else
 		*(FString*)Result = List(Number);
@@ -172,6 +175,28 @@ void UWebResponse::SendInParts( const FString &S )
 	unguard;
 }
 
+//
+// Whether this is a player on somebody's server. The folder of the pages is the script's, and that script is the server's then:
+// no page is served.
+//
+static UBOOL IsGuest()
+{
+	UClient*     Client = UTexture::__Client;
+	UGameEngine* Game   = Client ? Cast<UGameEngine>( Client->Engine ) : NULL;
+	return Game && Game->GLevel && Game->GLevel->NetDriver && Game->GLevel->NetDriver->ServerConnection;
+}
+
+//
+// Whether a page can be served. A script that a server left behind may still run when the player is no guest any more: on a
+// player's computer the pages are in the folders of the game, and settings are no pages.
+//
+static UBOOL IsServed( const FString& IncludePath, const FString& Filename )
+{
+	guard(IsServed);
+	return	IncludePath!=TEXT("") && !IsGuest()
+		&&	(!GIsClient || (appIsGamePath(*IncludePath) && Filename.InStr(TEXT(":"))==INDEX_NONE && (FString(IncludePath) + TEXT("/") + *Filename).Caps().InStr(TEXT(".INI"))==INDEX_NONE));
+	unguard;
+}
 void UWebResponse::execIncludeBinaryFile( FFrame& Stack, RESULT_DECL )
 {
 	guard(UWebResponse::execIncludeBinaryFile);
@@ -183,7 +208,7 @@ void UWebResponse::execIncludeBinaryFile( FFrame& Stack, RESULT_DECL )
 		debugf( NAME_Log, TEXT("WebServer: Dangerous characters in filename: %s"), *Filename );//!!localize!!
 		return;
 	}
-	if( IncludePath == TEXT("") )
+	if( !IsServed(IncludePath,Filename) )
 	{
 		debugf( NAME_Log, TEXT("WebServer: Bad IncludePath: %s"), *IncludePath);//!!localize!!
 		return;
@@ -213,7 +238,7 @@ void UWebResponse::execIncludeUHTM( FFrame& Stack, RESULT_DECL )
 		debugf( NAME_Log, TEXT("WebServer: Dangerous characters in filename: %s"), *Filename );//!!localize!!
 		return;
 	}
-	if( IncludePath == TEXT("") )
+	if( !IsServed(IncludePath,Filename) )
 	{
 		debugf( NAME_Log, TEXT("WebServer: Bad IncludePath: %s"), *IncludePath);//!!localize!!
 		return;

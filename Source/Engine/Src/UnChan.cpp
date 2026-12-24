@@ -600,6 +600,19 @@ void UActorChannel::Close()
 }
 
 //
+// The actor is gone: nothing that still arrives for it is of use.
+//
+void UActorChannel::LoseActor()
+{
+	guard(UActorChannel::LoseActor);
+	if( Connection->ActorChannels.FindRef( Actor )==this )
+		Connection->ActorChannels.Remove( Actor );
+	Actor  = NULL;
+	Broken = 1;
+	unguard;
+}
+
+//
 // Time passes...
 //
 void UActorChannel::Tick()
@@ -634,8 +647,9 @@ void UActorChannel::Destroy()
 	guard(DestroyChannelActor);
 	if( Connection->Driver->ServerConnection )
 	{
+		// A channel that was refused while the level was not there yet has none.
 		check(!Actor || Actor->IsValid());
-		check(!Actor || Level);	// A channel refused while the level is still pending has neither.
+		check(!Actor || Level);
 		check(!Level || Level->IsValid());
 		check(Connection);
 		check(Connection->IsValid());
@@ -778,6 +792,12 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				return;
 			}
 		}
+		if( InActor->bDeleteMe || InActor->GetLevel()!=Level )
+		{
+			debugf( NAME_DevNet, TEXT("Channel %i is for %s, which is gone"), ChIndex, InActor->GetFullName() );
+			Broken = 1;
+			return;
+		}
 		debugfSlow( NAME_DevNetTraffic, TEXT("      Spawn %s:"), InActor->GetFullName() );
 		SetChannelActor( InActor );
 		unguard;
@@ -897,7 +917,7 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			if( Top==Actor )
 				{Actor->Owner = NULL; break;}
 
-		// Process important changed properties. The script this runs may destroy the actor.
+		// Process important changed properties. They can lead to the end of the actor, as a call can.
 		Actor->PostNetReceive();
 		if( !Actor )
 			return;
@@ -967,7 +987,6 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 				if( Destruct->Offset < Function->ParmsSize )
 					Destruct->DestroyValue( Parms + Destruct->Offset );}
 			Mark.Pop();
-
 			// The call may have destroyed the actor, which took it from this channel.
 			if( !Actor )
 				return;
@@ -1281,11 +1300,12 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			if( !Bunch.IsError() && appStricmp(*Cmd,TEXT("SKIP"))==0 )
 			{
 				debugf( TEXT("User skipped download of '%s'"), SrcFilename );
-				// The package leaves the map of a player who has not joined; a joined player's map is in use.
+				// The package leaves the map of a player who has not joined; a joined player's map is in use. Another
+				// channel may have removed one meanwhile, so the place in the list is looked up.
 				TArray<FPackageInfo>& List = Connection->PackageMap->List;
 				if( !Connection->Actor )
 					for( INT i=0; i<List.Num(); i++ )
-						if( List(i).URL==SrcFilename )
+						if( List(i).Guid==SendGuid )
 							{List.Remove( i ); break;}
 				delete SendFileAr;
 				SendFileAr = NULL;
@@ -1319,6 +1339,8 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 								// Accepted! Now initiate file sending.
 								debugf( NAME_DevNet, LocalizeProgress("NetSend"), SrcFilename );
 								PackageIndex = i;
+								SendGuid     = Guid;
+								SendSize     = SendFileAr->TotalSize();
 								return;
 							}
 						}
@@ -1352,7 +1374,7 @@ void UFileChannel::Tick()
 	while( !OpenedLocally && SendFileAr && IsNetReady(LanPlay) && (Size=MaxSendBytes())!=0 )
 	{
 		// Sending.
-		INT Remaining = SendFileAr->TotalSize()-SentData;
+		INT Remaining = SendSize-SentData;
 		FOutBunch Bunch( this, Size>=Remaining );
 		Size = Min( Size, Remaining );
 		BYTE* Buffer = (BYTE*)appAlloca( Size );
@@ -1401,14 +1423,14 @@ void UFileChannel::Destroy()
 FString UFileChannel::Describe()
 {
 	guard(UFileChannel::Describe);
-	TArray<FPackageInfo>& List = Connection->PackageMap->List;
+	const TArray<FPackageInfo>& List = Connection->PackageMap->List;
 	return FString::Printf
 	(
 		TEXT("File='%s', %s=%i/%i "),
 		OpenedLocally ? (Download ? Download->TempFilename : TEXT("")) : SrcFilename,
 		OpenedLocally ? TEXT("Received") : TEXT("Sent"),
 		OpenedLocally ? (Download ? Download->Transfered : 0) : SentData,
-		List.IsValidIndex(PackageIndex) ? List(PackageIndex).FileSize : 0
+		OpenedLocally ? (List.IsValidIndex(PackageIndex) ? List(PackageIndex).FileSize : 0) : SendSize
 	) + UChannel::Describe();
 	unguard;
 }

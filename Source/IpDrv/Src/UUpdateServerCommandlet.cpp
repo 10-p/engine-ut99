@@ -213,7 +213,7 @@ class UUpdateServerCommandlet : public UCommandlet
 		INT SocketStatus = select( 0, &SocketSet, 0, 0, &SelectTime );
 		if (SocketStatus == 1)
 		{
-			INT BytesReceived = recvfrom( Socket.Socket, Buffer, sizeof(Buffer), 0, (LPSOCKADDR)&FromAddr, &FromSize );
+			INT BytesReceived = recvfrom( Socket.Socket, Buffer, sizeof(Buffer)-1, 0, (LPSOCKADDR)&FromAddr, &FromSize );
 			if( BytesReceived != SOCKET_ERROR ) {
 				// Received data.
 				OpStats.BytesReceived += BytesReceived;

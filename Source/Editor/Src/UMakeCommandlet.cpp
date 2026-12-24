@@ -90,9 +90,9 @@ class UMakeCommandlet : public UCommandlet
 
 				// Tag native classes in this package for export.
 				INT ClassCount=0;
-				for( i=0; i<FName::GetMaxNames(); i++ )
-					if( FName::GetEntry(i) )
-						FName::GetEntry(i)->Flags &= ~RF_TagExp;
+				for( INT NameIndex=0; NameIndex<FName::GetMaxNames(); NameIndex++ )
+					if( FName::GetEntry(NameIndex) )
+						FName::GetEntry(NameIndex)->Flags &= ~RF_TagExp;
 				for( TObjectIterator<UClass> It; It; ++It )
 					It->ClearFlags( RF_TagImp | RF_TagExp );
 				for( TObjectIterator<UClass> It; It; ++It )

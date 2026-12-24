@@ -312,7 +312,12 @@ public: \
 #define DECLARE_CLASS( TClass, TSuperClass, TStaticFlags ) \
 	DECLARE_BASE_CLASS( TClass, TSuperClass, TStaticFlags ) \
 	friend FArchive &operator<<( FArchive& Ar, TClass*& Res ) \
-		{ return Ar << *(UObject**)&Res; } \
+	{ \
+		Ar << *(UObject**)&Res; \
+		if( Res && Ar.IsLoading() ) \
+			UObject::CheckReference( *(UObject**)&Res, TClass::StaticClass() ); \
+		return Ar; \
+	} \
 	virtual ~TClass() \
 		{ ConditionalDestroy(); } \
 	static void InternalConstructor( void* X ) \
@@ -323,7 +328,12 @@ public: \
 #define DECLARE_ABSTRACT_CLASS( TClass, TSuperClass, TStaticFlags ) \
 	DECLARE_BASE_CLASS( TClass, TSuperClass, TStaticFlags | CLASS_Abstract ) \
 	friend FArchive &operator<<( FArchive& Ar, TClass*& Res ) \
-		{ return Ar << *(UObject**)&Res; } \
+	{ \
+		Ar << *(UObject**)&Res; \
+		if( Res && Ar.IsLoading() ) \
+			UObject::CheckReference( *(UObject**)&Res, TClass::StaticClass() ); \
+		return Ar; \
+	} \
 	virtual ~TClass() \
 		{ ConditionalDestroy(); } \
 
@@ -486,6 +496,7 @@ public:
 	static UBOOL IsReferenced( UObject*& Res, DWORD KeepFlags, UBOOL IgnoreReference );
 	static UBOOL AttemptDelete( UObject*& Res, DWORD KeepFlags, UBOOL IgnoreReference );
 	static void BeginLoad();
+	static void CheckReference( UObject*& Object, UClass* Expected );
 	static void EndLoad();
 	static void InitProperties( BYTE* Data, INT DataCount, UClass* DefaultsClass, BYTE* Defaults, INT DefaultsCount );
 	static void ExitProperties( BYTE* Data, UClass* Class );

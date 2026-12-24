@@ -225,10 +225,9 @@ void AInternetLink::execValidate( FFrame& Stack, RESULT_DECL )
 	BYTE EncryptedString[ValidateSize];
 	BYTE EncodedString[(ValidateSize * 4) / 3 + 1];
 
-	// The protocol's challenge is ValidateSize characters: a longer one is cut, a shorter one ends in zeros.
-	const TCHAR* Tmp = *ValidationString;
+	// The string is what a stranger sent to the query port: it can have any length.
 	for( INT i=0; i<ValidateSize; i++ )
-		EncryptedString[i] = *Tmp ? *Tmp++ : 0;
+		EncryptedString[i] = i<ValidationString.Len() ? (BYTE)(*ValidationString)[i] : 0;
 
 	gs_encrypt( EncryptedString, ValidateSize, SecretKey );
 	gs_encode( EncryptedString, ValidateSize, EncodedString );

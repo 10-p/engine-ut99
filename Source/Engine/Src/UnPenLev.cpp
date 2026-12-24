@@ -126,6 +126,10 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 		FailCode = Text;
 		FailURL  = NewURL.String();
 	}
+	else if( Success )
+	{
+		// The list of packages is complete, and downloads rely on it as it is.
+	}
 	else if( ParseCommand( &Text, TEXT("USES") ) )
 	{
 		// Dependency information. The list is fixed once the server has welcomed us: a download points into it.
@@ -251,7 +255,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 					// We need to download this package.
 					FilesNeeded++;
 					Info.PackageFlags |= PKG_Need;
-					if( !NetDriver->AllowDownloads || !(Info.PackageFlags & PKG_AllowDownload) )
+					if( !NetDriver->AllowDownloads || !(Info.PackageFlags & PKG_AllowDownload) || Info.FileSize<=0 || Info.FileSize>MAX_DOWNLOAD_SIZE )
 					{
 						Error = FString::Printf( TEXT("Downloading '%s' not allowed"), Info.Parent->GetName() );
 						// As v436 does, close the control channel first (a client's RemoteVersion stays 0,

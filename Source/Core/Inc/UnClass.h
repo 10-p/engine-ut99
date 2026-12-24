@@ -119,6 +119,7 @@ class CORE_API UField : public UObject
 	// UField interface.
 	virtual void AddCppProperty( UProperty* Property );
 	virtual UBOOL MergeBools();
+	void CheckSuper( UField*& Super );
 	virtual void Bind();
 	virtual UClass* GetOwnerClass();
 	virtual INT GetPropertiesSize();
@@ -174,6 +175,9 @@ class CORE_API UStruct : public UField
 	virtual void SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* DefaultsClass );
 	virtual void CleanupDestroyed( BYTE* Data );
 	virtual EExprToken SerializeExpr( INT& iCode, FArchive& Ar );
+	void SerializeParms( INT& iCode, FArchive& Ar );
+	INT NextStatement( INT Offset );
+	UBOOL IsStatement( INT Offset ) {return NextStatement(Offset)==Offset;}
 	INT GetPropertiesSize()
 	{
 		return PropertiesSize;

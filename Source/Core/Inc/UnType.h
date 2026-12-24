@@ -51,10 +51,9 @@ class CORE_API UProperty : public UField
 	virtual void ExportCppItem( FOutputDevice& Out ) const=0;
 	virtual void SerializeItem( FArchive& Ar, void* Value ) const=0;
 	virtual UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
-	virtual void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const=0;
+	virtual void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const=0;	// appends to ValueStr
 	virtual const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const=0;
-	virtual UBOOL ExportText( INT ArrayElement, TCHAR* ValueStr, BYTE* Data, BYTE* Delta, INT PortFlags ) const;
-	UBOOL ExportTextString( INT ArrayElement, FString& Text, BYTE* Data, BYTE* Delta, INT PortFlags ) const;
+	virtual UBOOL ExportText( INT ArrayElement, FString& ValueStr, BYTE* Data, BYTE* Delta, INT PortFlags ) const;
 	virtual void CopySingleValue( void* Dest, void* Src ) const;
 	virtual void CopyCompleteValue( void* Dest, void* Src ) const;
 	virtual void DestroyValue( void* Dest ) const;
@@ -117,7 +116,7 @@ class CORE_API UByteProperty : public UProperty
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void CopyCompleteValue( void* Dest, void* Src ) const;
@@ -147,7 +146,7 @@ class CORE_API UIntProperty : public UProperty
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void CopyCompleteValue( void* Dest, void* Src ) const;
@@ -184,7 +183,7 @@ class CORE_API UBoolProperty : public UProperty
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 };
@@ -213,7 +212,7 @@ class CORE_API UFloatProperty : public UProperty
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void CopyCompleteValue( void* Dest, void* Src ) const;
@@ -251,7 +250,7 @@ class CORE_API UObjectProperty : public UProperty
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void CopyCompleteValue( void* Dest, void* Src ) const;
@@ -313,7 +312,7 @@ class CORE_API UNameProperty : public UProperty
 	UBOOL Identical( const void* A, const void* B ) const;
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void CopyCompleteValue( void* Dest, void* Src ) const;
@@ -345,7 +344,7 @@ class CORE_API UStrProperty : public UProperty
 	UBOOL Identical( const void* A, const void* B ) const;
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void DestroyValue( void* Dest ) const;
@@ -382,7 +381,7 @@ class CORE_API UFixedArrayProperty : public UProperty
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void DestroyValue( void* Dest ) const;
@@ -421,7 +420,7 @@ class CORE_API UArrayProperty : public UProperty
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void DestroyValue( void* Dest ) const;
@@ -461,7 +460,7 @@ class CORE_API UMapProperty : public UProperty
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void DestroyValue( void* Dest ) const;
@@ -500,7 +499,7 @@ class CORE_API UStructProperty : public UProperty
 	void SerializeItem( FArchive& Ar, void* Value ) const;
 	UBOOL NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const;
 	void ExportCppItem( FOutputDevice& Out ) const;
-	void ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
+	void ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const;
 	const TCHAR* ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const;
 	void CopySingleValue( void* Dest, void* Src ) const;
 	void DestroyValue( void* Dest ) const;

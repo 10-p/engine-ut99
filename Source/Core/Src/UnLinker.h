@@ -64,6 +64,8 @@ struct CORE_API FObjectExport
 		Ar << AR_INDEX(E.SerialSize);
 		if( E.SerialSize )
 			Ar << AR_INDEX(E.SerialOffset);
+		else if( Ar.IsLoading() )
+			E.SerialOffset = 0;
 
 		return Ar;
 		unguard;
@@ -180,11 +182,10 @@ struct FPackageFileSummary
 			INT GenerationCount = Sum.Generations.Num();
 			Ar << Sum.Guid << GenerationCount;
 			//!!67 had: return
+			if( Ar.IsLoading() && (GenerationCount<0 || GenerationCount>(Ar.TotalSize()-Ar.Tell())/8) )
+				Sum.Tag = GenerationCount = 0;	// Not a package.
 			if( Ar.IsLoading() )
-			{
-				GenerationCount = Ar.ValidCount( GenerationCount );
 				Sum.Generations = TArray<FGenerationInfo>( GenerationCount );
-			}
 			for( INT i=0; i<GenerationCount; i++ )
 			{
 				Ar << Sum.Generations(i);
@@ -197,13 +198,10 @@ struct FPackageFileSummary
 			INT HeritageCount, HeritageOffset;
 			Ar << HeritageCount << HeritageOffset;
 			INT Saved = Ar.Tell();
-			if( Ar.ValidCount(HeritageCount) )
+			if( Ar.IsLoading() && (HeritageCount<0 || HeritageOffset<0 || HeritageCount>(Ar.TotalSize()-HeritageOffset)/16) )
+				Sum.Tag = HeritageCount = 0;	// Not a package.
+			if( HeritageCount )
 			{
-				if( HeritageOffset<0 || HeritageOffset>Ar.TotalSize() )
-				{
-					Ar.SetError();
-					return Ar;
-				}
 				Ar.Seek( HeritageOffset );
 				for( INT i=0; i<HeritageCount; i++ )
 					Ar << Sum.Guid;
@@ -287,6 +285,46 @@ class CORE_API ULinker : public UObject
 	}
 
 	// ULinker interface.
+	// Whether the tables refer to entries that exist, and to data inside of the file. Everything after loading them relies on it.
+	UBOOL AreTablesValid( INT TotalSize ) const
+	{
+		guard(ULinker::AreTablesValid);
+		INT i, j, Depth;
+		for( i=0; i<ImportMap.Num(); i++ )
+		{
+			const FObjectImport& I = ImportMap(i);
+			if( I.PackageIndex>0 || I.PackageIndex<-ImportMap.Num() )
+				return 0;
+			// Only packages are in nothing. An entry with an empty name is not needed here and is never loaded.
+			if
+			(	I.PackageIndex==0
+			&&	I.ClassPackage!=NAME_None && I.ClassName!=NAME_None && I.ObjectName!=NAME_None
+			&&	(I.ClassName!=NAME_Package || I.ClassPackage!=NAME_Core) )
+				return 0;
+		}
+		for( i=0; i<ExportMap.Num(); i++ )
+		{
+			const FObjectExport& E = ExportMap(i);
+			if( E.ClassIndex<-ImportMap.Num() || E.ClassIndex>ExportMap.Num() || (E.ClassIndex<0 && ImportMap(-E.ClassIndex-1).PackageIndex==0) )
+				return 0;
+			if( E.SuperIndex<-ImportMap.Num() || E.SuperIndex>ExportMap.Num() || E.PackageIndex<0 || E.PackageIndex>ExportMap.Num() )
+				return 0;
+			if( E.SerialSize<0 || (E.SerialSize>0 && (E.SerialOffset<0 || E.SerialOffset>TotalSize-E.SerialSize)) )
+				return 0;
+		}
+
+		// No object is inside of itself.
+		for( i=0; i<ImportMap.Num(); i++ )
+			for( j=ImportMap(i).PackageIndex, Depth=0; j; j=ImportMap(-j-1).PackageIndex )
+				if( ++Depth>1000 )
+					return 0;
+		for( i=0; i<ExportMap.Num(); i++ )
+			for( j=ExportMap(i).PackageIndex, Depth=0; j; j=ExportMap(j-1).PackageIndex )
+				if( ++Depth>1000 )
+					return 0;
+		return 1;
+		unguard;
+	}
 	FString GetImportFullName( INT i )
 	{
 		guard(ULinkerLoad::GetImportFullName);
@@ -445,8 +483,8 @@ class ULinkerLoad : public ULinker, public FArchive
 		}
 		unguard;
 
-		// Every index in the tables must name an entry.
-		if( ArIsError || !TablesValid() )
+		// Everything after this relies on the tables.
+		if( ArIsError || !AreTablesValid( Loader->TotalSize() ) )
 			return;
 		Success = 1;
 
@@ -477,46 +515,6 @@ class ULinkerLoad : public ULinker, public FArchive
 		return Count==0 || (Count>0 && Offset>=0 && Offset<=TotalSize() && Count<=(TotalSize()-Offset)/MinSize);
 	}
 
-	// Whether the import and export tables name only entries that exist, no entry is inside itself, an import outside
-	// any other is a package, an imported class is in one, and every object's data is inside the file.
-	UBOOL TablesValid()
-	{
-		guard(ULinkerLoad::TablesValid);
-		INT i, j, Depth;
-		for( i=0; i<ImportMap.Num(); i++ )
-		{
-			FObjectImport& I = ImportMap(i);
-			if( I.PackageIndex>0 || I.PackageIndex<-ImportMap.Num() )
-				return 0;
-			if
-			(	I.PackageIndex==0
-			&&	I.ClassPackage!=NAME_None && I.ClassName!=NAME_None && I.ObjectName!=NAME_None
-			&&	(I.ClassPackage!=NAME_Core || I.ClassName!=NAME_Package) )
-				return 0;
-		}
-		for( i=0; i<ImportMap.Num(); i++ )
-			for( j=ImportMap(i).PackageIndex, Depth=0; j!=0; j=ImportMap(-j-1).PackageIndex )
-				if( ++Depth>ImportMap.Num() )
-					return 0;
-		for( i=0; i<ExportMap.Num(); i++ )
-		{
-			FObjectExport& E = ExportMap(i);
-			if
-			(	E.ClassIndex  <-ImportMap.Num() || E.ClassIndex  >ExportMap.Num()
-			||	E.SuperIndex  <-ImportMap.Num() || E.SuperIndex  >ExportMap.Num()
-			||	E.PackageIndex<0                || E.PackageIndex>ExportMap.Num()
-			||	(E.ClassIndex<0 && ImportMap(-E.ClassIndex-1).PackageIndex==0)
-			||	E.SerialSize<0
-			||	(E.SerialSize>0 && (E.SerialOffset<0 || E.SerialOffset>TotalSize()-E.SerialSize)) )
-				return 0;
-		}
-		for( i=0; i<ExportMap.Num(); i++ )
-			for( j=ExportMap(i).PackageIndex, Depth=0; j!=0; j=ExportMap(j-1).PackageIndex )
-				if( ++Depth>ExportMap.Num() )
-					return 0;
-		return 1;
-		unguard;
-	}
 	void Verify()
 	{
 		guard(ULinkerLoad::Verify);
@@ -879,6 +877,17 @@ private:
 	{
 		guard(ULinkerLoad::CreateExport);
 
+		// An object can need another first, but not itself.
+		enum {MAX_DEPTH=512};
+		static INT Depth=0;
+		struct FDeeper
+		{
+			FDeeper()  {Depth++;}
+			~FDeeper() {Depth--;}
+		} Deeper;
+		if( Depth>MAX_DEPTH )
+			appErrorf( TEXT("The file %s is damaged: its objects need each other"), *Filename );
+
 		// Map the object into our table.
 		FObjectExport& Export = ExportMap( Index );
 		if( !Export._Object && (Export.ObjectFlags & _ContextFlags) )
@@ -923,7 +932,14 @@ private:
 
 			// If it's a struct or class, set its parent.
 			if( Export._Object->IsA(UStruct::StaticClass()) && Export.SuperIndex!=0 )
-				((UStruct*)Export._Object)->SuperField = (UStruct*)IndexToObject( Export.SuperIndex );
+			{
+				UField* Super = (UField*)IndexToObject( Export.SuperIndex );
+				if( !Export._Object || (!(Export._Object->GetFlags() & RF_NeedLoad) && ((UStruct*)Export._Object)->SuperField!=Super) )
+					appErrorf( TEXT("The file %s is damaged: %s is there twice"), *Filename, *Export.ObjectName );
+				if( Super )
+					((UStruct*)Export._Object)->CheckSuper( Super );
+				((UStruct*)Export._Object)->SuperField = Super;
+			}
 
 			// If it's a class, bind it to C++.
 			if( Export._Object->IsA( UClass::StaticClass() ) )

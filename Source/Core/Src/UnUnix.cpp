@@ -247,6 +247,8 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server, after one has sent a package, or from a key.") );
 			return 1;
 		}
+		const FString Parms = appRelaunchParms( Cmd );
+		Cmd = *Parms;
 		debugf( TEXT("Relaunch: %s"), Cmd );
 		GConfig->Flush( 0 );
 #if UE_RELAUNCH_SPAWNS
@@ -964,6 +966,8 @@ static void InstallExitSignalHandlers()
 	sigaction( SIGTERM, &Action, NULL );
 	sigaction( SIGHUP,  &Action, NULL );
 	sigaction( SIGINT,  &Action, NULL );
+	// A peer that hangs up is an error of the next send, not the end of the process.
+	signal( SIGPIPE, SIG_IGN );
 }
 #elif defined(PLATFORM_WIN32)
 //

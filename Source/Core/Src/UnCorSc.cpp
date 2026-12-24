@@ -16,6 +16,52 @@ Revision history:
 static BYTE* GNullContextResult = NULL;
 static INT   GNullContextSize   = 0;
 
+CORE_API BYTE* GForeachEnd=NULL;
+
+//
+// There is no object or class to go on in: leave out what the script wants there. The result is zero, as far as the
+// compiler knew its size; of a string it did not, so that stays as it is.
+//
+static void SkipContext( FFrame& Stack, RESULT_DECL )
+{
+	INT wSkip  = Stack.ReadWord();
+	BYTE bSize = *Stack.Code++;
+	Stack.Code += wSkip;
+	GPropAddr = NULL;
+	GProperty = NULL;
+	if( Result )
+	{
+		appMemzero( Result, bSize );
+		GNullContextResult = (BYTE*)Result;
+		GNullContextSize   = bSize;
+	}
+}
+
+//
+// Pass over the parameters that a native function does not take. One that C++ calls has no end of them.
+//
+void FFrame::SkipParms()
+{
+	guardSlow(FFrame::SkipParms);
+	Code += GetParmsSize();
+	unguardSlow;
+}
+
+//
+// The size of the parameters from here on, with their end. Behind code without one there is one.
+//
+INT FFrame::GetParmsSize()
+{
+	guardSlow(FFrame::GetParmsSize);
+	FArchive Ar;
+	const INT iStart = Code - &Node->Script(0);
+	INT       iCode  = iStart;
+	while( iCode<Node->Script.Num() && Node->Script(iCode)!=EX_EndFunctionParms )
+		Node->SerializeExpr( iCode, Ar );
+	return iCode+1 - iStart;
+	unguardSlow;
+}
+
 /*-----------------------------------------------------------------------------
 	Globals.
 -----------------------------------------------------------------------------*/
@@ -75,6 +121,10 @@ void FFrame::Serialize( const TCHAR* V, EName Event )
 // If state is NAME_None or was not found, goes to no state.
 // Returns 1 if we went to a state, 0 if went to no state.
 //
+UObject* FStateFrame::Executor    = NULL;
+UStruct* FStateFrame::PendingNode = NULL;
+BYTE*    FStateFrame::PendingCode = NULL;
+UBOOL    FStateFrame::IsPending   = 0;
 EGotoState UObject::GotoState( FName NewState )
 {
 	guard(UObject::GotoState);
@@ -263,17 +313,7 @@ void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		Stack.Logf( TEXT("Accessed null class context") );
-		INT wSkip = Stack.ReadWord();
-		BYTE bSize = *Stack.Code++;
-		Stack.Code += wSkip;
-		GPropAddr = NULL;
-		GProperty = NULL;
-		if( Result )
-		{
-			appMemzero( Result, bSize );
-			GNullContextResult = (BYTE*)Result;
-			GNullContextSize   = bSize;
-		}
+		SkipContext( Stack, Result );
 	}
 	unguardexec;
 }
@@ -452,7 +492,7 @@ void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 	BYTE bSize = *Stack.Code++;
 
 	// Get switch expression.
-	BYTE SwitchBuffer[1024], Buffer[1024];
+	BYTE SwitchBuffer[MAX_SCRIPT_BUFFER], Buffer[MAX_SCRIPT_BUFFER];
 	appMemzero( Buffer,       sizeof(FString) );
 	appMemzero( SwitchBuffer, sizeof(FString) );
 	Stack.Step( Stack.Object, SwitchBuffer );
@@ -497,7 +537,7 @@ void UObject::execCase( FFrame& Stack, RESULT_DECL )
 	if( wNext != MAXWORD )
 	{
 		// Skip expression.
-		BYTE Buffer[1024];
+		BYTE Buffer[MAX_SCRIPT_BUFFER];
 		appMemzero( Buffer, sizeof(FString) );
 		Stack.Step( Stack.Object, Buffer );
 	}
@@ -662,17 +702,7 @@ void UObject::execContext( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		Stack.Logf( TEXT("Accessed None") );
-		INT wSkip = Stack.ReadWord();
-		BYTE bSize = *Stack.Code++;
-		Stack.Code += wSkip;
-		GPropAddr = NULL;
-		GProperty = NULL;
-		if( Result )
-		{
-			appMemzero( Result, bSize );
-			GNullContextResult = (BYTE*)Result;
-			GNullContextSize   = bSize;
-		}
+		SkipContext( Stack, Result );
 	}
 	unguardexecSlow;
 }
@@ -1207,7 +1237,8 @@ void UObject::execAndAnd_BoolBool( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		*(DWORD*)Result = 0;
-		Stack.Code += W;
+		Stack.Code += W-1;
+		P_FINISH;
 	}
 	unguardexecSlow;
 }
@@ -1241,7 +1272,8 @@ void UObject::execOrOr_BoolBool( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		*(DWORD*)Result = 1;
-		Stack.Code += W;
+		Stack.Code += W-1;
+		P_FINISH;
 	}
 	unguardexecSlow;
 }
@@ -3497,6 +3529,14 @@ void UObject::execGotoState( FFrame& Stack, RESULT_DECL )
 	P_GET_NAME_OPTX( L, NAME_None );
 	P_FINISH;
 
+	// The object's own state code has to finish the statement that this call is a part of.
+	static INT Depth = 0;
+	const UBOOL bExecuting = StateFrame && FStateFrame::Executor==this;
+	UStruct*    OldNode    = bExecuting ? StateFrame->Node : NULL;
+	BYTE*       OldCode    = bExecuting ? StateFrame->Code : NULL;
+	if( bExecuting )
+		Depth++;
+
 	// Go to the state.
 	EGotoState Result = GOTOSTATE_Success;
 	if( S!=CurrentStateName )
@@ -3518,6 +3558,14 @@ void UObject::execGotoState( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		// Safely preempted by another GotoState.
+	}
+	if( bExecuting && --Depth==0 )
+	{
+		FStateFrame::PendingNode = StateFrame->Node;
+		FStateFrame::PendingCode = StateFrame->Code;
+		FStateFrame::IsPending   = 1;
+		StateFrame->Node         = OldNode;
+		StateFrame->Code         = OldCode;
 	}
 	unguardexecSlow;
 }
@@ -3560,6 +3608,17 @@ IMPLEMENT_FUNCTION( UObject, 118, execDisable );
 // Property text //
 ///////////////////
 
+//
+// Whether an object is a UDP link: a server's status queries come in through one, from anybody.
+//
+static UBOOL IsUdpLink( UObject* Object )
+{
+	for( UClass* Test=Object ? Object->GetClass() : NULL; Test; Test=Test->GetSuperClass() )
+		if( appStricmp( Test->GetName(), TEXT("UdpLink") )==0 )
+			return 1;
+	return 0;
+}
+
 void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(UObject::execGetPropertyText);
@@ -3567,10 +3626,15 @@ void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(PropName);
 	P_FINISH;
 
+	// A status query names the property it wants. The game's script would give out the passwords that players typed.
 	UProperty* Property=FindField<UProperty>( Class, *PropName );
+	if( Property && PropName.Caps().InStr(TEXT("PASSWORD"))!=INDEX_NONE && IsUdpLink(Stack.Object) )
+		Property = NULL;
 	if( Property && (Property->GetFlags() & RF_Public) )
 	{
-		Property->ExportTextString( 0, *(FString*)Result, (BYTE*)this, (BYTE*)this, PPF_Localized );
+		FString Temp;
+		Property->ExportText( 0, Temp, (BYTE*)this, (BYTE*)this, PPF_Localized );
+		*(FString*)Result = Temp;
 	}
 	else *(FString*)Result = TEXT("");
 
@@ -3590,7 +3654,8 @@ void UObject::execSetPropertyText( FFrame& Stack, RESULT_DECL )
 	if
 	(	(Property)
 	&&	(Property->GetFlags() & RF_Public)
-	&&	!(Property->PropertyFlags & CPF_Const) )
+	&&	!(Property->PropertyFlags & CPF_Const)
+	&&	!appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), *PropName, *PropValue ) )
 		Property->ImportText( *PropValue, (BYTE*)this + Property->Offset, PPF_Localized );
 
 	unguardexecSlow;
@@ -3703,7 +3768,28 @@ IMPLEMENT_FUNCTION(UObject,303,execIsA);
 -----------------------------------------------------------------------------*/
 
 void UObject::execIterator( FFrame& Stack, RESULT_DECL )
-{}
+{
+	guardSlow(UObject::execIterator);
+
+	// The place of the foreach's end follows its expression. An iterator goes on there.
+	FArchive Ar;
+	INT iCode = Stack.Code - &Stack.Node->Script(0);
+	Stack.Node->SerializeExpr( iCode, Ar );
+	BYTE *End = &Stack.Node->Script(iCode), *Outer = GForeachEnd;
+	GForeachEnd = End;
+	Stack.Step( Stack.Object, Result );
+
+	// None did, as over the actors of nobody: it ends at once.
+	if( GForeachEnd==End )
+	{
+		Stack.Code     = End;
+		INT wEndOffset = Stack.ReadWord();
+		Stack.Code     = &Stack.Node->Script(wEndOffset + 1);
+	}
+	GForeachEnd = Outer;
+
+	unguardexecSlow;
+}
 IMPLEMENT_FUNCTION( UObject, EX_Iterator, execIterator );
 
 /*-----------------------------------------------------------------------------
@@ -3764,7 +3850,7 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 	else if( Function->FunctionFlags & FUNC_Native )
 	{
 		// Call native networkable function.
-		BYTE Buffer[1024];
+		BYTE Buffer[MAX_SCRIPT_BUFFER];
 		if( !ProcessRemoteFunction( Function, Buffer, &Stack ) )
 		{
 			// Call regular native function.
@@ -3785,11 +3871,22 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 		appMemzero( Frame, Function->PropertiesSize );
 		FFrame NewStack( this, Function, 0, Frame );
 		FOutParmRec Outs[MAX_FUNC_PARMS], *Out = Outs;
-		for( UProperty* Property=(UProperty*)Function->Children; *Stack.Code!=EX_EndFunctionParms; Property=(UProperty*)Property->Next )
+		UProperty* Property = (UProperty*)Function->Children;
+		for( ; *Stack.Code!=EX_EndFunctionParms; Property=(UProperty*)Property->Next )
 		{
+			if( !Property || (Property->PropertyFlags & (CPF_Parm|CPF_ReturnParm))!=CPF_Parm )
+			{
+				// Pass over the parameters that this function lacks.
+				FArchive Ar;
+				INT iCode = Stack.Code - &Stack.Node->Script(0);
+				while( Stack.Node->Script(iCode)!=EX_EndFunctionParms )
+					Stack.Node->SerializeExpr( iCode, Ar );
+				Stack.Code = &Stack.Node->Script(iCode);
+				break;
+			}
 			GPropAddr = NULL;
 			Stack.Step( Stack.Object, NewStack.Locals + Property->Offset );
-			if( (Property->PropertyFlags & CPF_OutParm) && GPropAddr )
+			if( (Property->PropertyFlags & CPF_OutParm) && GPropAddr && Out<Outs+MAX_FUNC_PARMS )
 			{
 				Out->PropAddr = GPropAddr;
 				Out->Property = Property;
@@ -3832,7 +3929,7 @@ void UObject::ProcessInternal( FFrame& Stack, RESULT_DECL )
 	&&	!(ObjectFlags & SingularFlag) )
 	{
 		ObjectFlags |= SingularFlag;
-		BYTE Buffer[1024];//!!hardcoded size
+		BYTE Buffer[MAX_SCRIPT_BUFFER];
 		appMemzero( Buffer, sizeof(FString) );//!!
 #if DO_GUARD
 		if( ++Recurse > RECURSE_LIMIT )

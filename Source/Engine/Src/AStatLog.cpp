@@ -16,6 +16,20 @@
 IMPLEMENT_CLASS(AMutator);
 #endif
 
+//
+// Start the program that works through the logs. Script names it, and a player runs the scripts of the server they
+// join: only a dedicated server, whose scripts are its owner's, starts one.
+//
+static void StartBatcher( const TCHAR* Program, const TCHAR* Parms )
+{
+	guard(StartBatcher);
+	if( GIsClient )
+		debugf( NAME_Log, TEXT("The log batcher %s is not started"), Program );
+	else
+		appCreateProc( Program, Parms );
+	unguard;
+}
+
 // Script of a remote server may neither write files nor start programs. Refusals are logged once.
 static UBOOL RefusedOnClient()
 {
@@ -35,7 +49,8 @@ void AStatLog::execExecuteLocalLogBatcher( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
-	appCreateProc( *LocalBatcherURL, *Level->Game->LocalLogFileName );
+	if( Level->Game )
+		StartBatcher( *LocalBatcherURL, *Level->Game->LocalLogFileName );
 
 	unguardexec;
 }
@@ -47,8 +62,8 @@ void AStatLog::execExecuteSilentLogBatcher( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
-	FString ProcArgs = FString::Printf( TEXT("-b false %s"), *Level->Game->LocalLogFileName );
-	appCreateProc( *LocalBatcherURL, *ProcArgs );
+	if( Level->Game )
+		StartBatcher( *LocalBatcherURL, *FString::Printf( TEXT("-b false %s"), *Level->Game->LocalLogFileName ) );
 
 	unguardexec;
 }
@@ -60,7 +75,8 @@ void AStatLog::execBatchLocal( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
-	appCreateProc( *(((AStatLog*)GetClass()->GetDefaultObject())->LocalBatcherURL), *(((AStatLog*)GetClass()->GetDefaultObject())->LocalLogDir) );
+	AStatLog* Default = (AStatLog*)GetClass()->GetDefaultObject();
+	StartBatcher( *Default->LocalBatcherURL, *Default->LocalLogDir );
 	unguardexec;
 }
 
@@ -72,7 +88,15 @@ void AStatLog::execBrowseRelativeLocalURL( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
-	appLaunchURL( *(GFileManager->GetDefaultDirectory() * URL) );
+	// The pages of the statistics program, and nothing else.
+	FString Path;
+	for( const TCHAR* c=*URL; *c; c++ )
+		Path += FString::Printf( TEXT("%c"), *c=='\\' ? '/' : *c );
+	const UBOOL IsPage = Path.Right(5).Caps()==TEXT(".HTML") || Path.Right(4).Caps()==TEXT(".HTM");
+	if( IsPage && appIsGamePath(*Path) && Path.Caps().Left(19)==TEXT("../NETGAMESUSA.COM/") )
+		appLaunchURL( *(GFileManager->GetDefaultDirectory() * URL) );
+	else
+		debugf( NAME_Log, TEXT("%s is not opened"), *URL );
 
 	unguardexec;
 }
@@ -84,7 +108,7 @@ void AStatLog::execExecuteWorldLogBatcher( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
-	appCreateProc( *WorldBatcherURL, *WorldBatcherParams );
+	StartBatcher( *WorldBatcherURL, *WorldBatcherParams );
 
 	unguardexec;
 }
@@ -228,6 +252,40 @@ void AStatLog::execGetPlayerChecksum( FFrame& Stack, RESULT_DECL )
 	unguardexec;
 }
 
+//
+// Where a log goes. On a client only the file's name counts, and the folder is Logs.
+//
+static FString LogPath( const FString& Name )
+{
+	guard(LogPath);
+	return GIsClient ? FString(TEXT("..") PATH_SEPARATOR TEXT("Logs") PATH_SEPARATOR) + appFileNameOnly(*Name) : Name;
+	unguard;
+}
+
+//
+// The files and checksums that are open. LogAr and Context are variables of the script, which can hold any number:
+// one that is not in here is none.
+//
+static TArray<PTRINT> GOpenLogs, GOpenContexts;
+static FArchive* OpenLog( PTRINT LogAr )
+{
+	return GOpenLogs.FindItemIndex(LogAr)!=INDEX_NONE ? (FArchive*)LogAr : NULL;
+}
+static FMD5Context* OpenContext( PTRINT Context )
+{
+	return GOpenContexts.FindItemIndex(Context)!=INDEX_NONE ? (FMD5Context*)Context : NULL;
+}
+static void CloseLog( PTRINT& LogAr, PTRINT& Context )
+{
+	guard(CloseLog);
+	delete OpenLog( LogAr );
+	GOpenLogs.RemoveItem( LogAr );
+	delete OpenContext( Context );
+	GOpenContexts.RemoveItem( Context );
+	LogAr = Context = 0;
+	unguard;
+}
+
 void AStatLogFile::execOpenLog( FFrame& Stack, RESULT_DECL )
 {
 	guard(AStatLogFile::execOpenLog);
@@ -236,12 +294,19 @@ void AStatLogFile::execOpenLog( FFrame& Stack, RESULT_DECL )
 		return;
 
 	GFileManager->MakeDirectory( TEXT("..") PATH_SEPARATOR TEXT("Logs") );
-	LogAr = (PTRINT) GFileManager->CreateFileWriter( *StatLogFile, FILEWRITE_EvenIfReadOnly );
+	PTRINT File = LogAr, Checksum = Context;
+	CloseLog( File, Checksum );
+	File = (PTRINT) GFileManager->CreateFileWriter( *LogPath(StatLogFile), FILEWRITE_EvenIfReadOnly );
+	if( File )
+		GOpenLogs.AddItem( File );
 	if( bWorld )
 	{
-		Context = (PTRINT) new FMD5Context;
-		appMD5Init((FMD5Context*) Context);
+		Checksum = (PTRINT) new FMD5Context;
+		appMD5Init( (FMD5Context*)Checksum );
+		GOpenContexts.AddItem( Checksum );
 	}
+	LogAr   = File;
+	Context = Checksum;
 	unguardexec;
 }
 
@@ -252,15 +317,12 @@ void AStatLogFile::execCloseLog( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
-	if( Context )
-		delete (FMD5Context*)Context;
-	Context = 0;
+	PTRINT File = LogAr, Checksum = Context;
+	CloseLog( File, Checksum );
+	LogAr   = File;
+	Context = Checksum;
 
-	if( LogAr )
-		delete (FArchive*)LogAr;
-	LogAr = 0;
-
-	GFileManager->Move( *StatLogFinal, *StatLogFile, 1, 1, 1 );
+	GFileManager->Move( *LogPath(StatLogFinal), *LogPath(StatLogFile), 1, 1, 1 );
 
 	unguardexec;
 }
@@ -274,6 +336,8 @@ void AStatLogFile::execWatermark( FFrame& Stack, RESULT_DECL )
 		return;
 
 	// Update the context...
+	if( !OpenContext(Context) )
+		return;
 	EventString += TEXT("\r\n");
 	appMD5Update( (FMD5Context*) Context, (BYTE*)*EventString, EventString.Len()*sizeof(TCHAR) );
 
@@ -288,6 +352,8 @@ void AStatLogFile::execGetChecksum( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
+	if( !OpenContext(Context) )
+		return;
 	BYTE Secret[16];	// Must be bytes.  Used by MD5.
 	Secret[0] = 'M';
 	Secret[5] = 'p';
@@ -327,7 +393,7 @@ void AStatLogFile::execFileFlush( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
-	if( LogAr )
+	if( OpenLog(LogAr) )
 		((FArchive*)LogAr)->Flush();
 
 	unguardexec;
@@ -355,10 +421,10 @@ void AStatLogFile::execFileLog( FFrame& Stack, RESULT_DECL )
 				b[j] = a[j] ^ 0xa7;
 			EncodedString += FString::Printf(TEXT("%c"), c);
 		}
-		if ( LogAr )
+		if( OpenLog(LogAr) )
 			((FArchive*)LogAr)->Serialize( const_cast<TCHAR*>(*EncodedString), EncodedString.Len()*sizeof(TCHAR) );
 	} else {
-		if( LogAr )
+		if( OpenLog(LogAr) )
 			((FArchive*)LogAr)->Serialize( const_cast<TCHAR*>(*LogString), LogString.Len()*sizeof(TCHAR) );
 	}
 	#else
@@ -385,11 +451,11 @@ void AStatLogFile::execFileLog( FFrame& Stack, RESULT_DECL )
 				b[j] = a[j] ^ 0xa7;
 			EncodedString[i] = c;
 		}
-		if ( LogAr )
+		if( OpenLog(LogAr) )
 			((FArchive*)LogAr)->Serialize( const_cast<TCHAR*>(EncodedString), EventString.Len() * 2 + 4 );
 		appFree( EncodedString );
 	} else {
-		if( LogAr )
+		if( OpenLog(LogAr) )
 			((FArchive*)LogAr)->Serialize( const_cast<TCHAR*>(LogString), EventString.Len() * 2 + 4 );
 	}
 	appFree( LogString );

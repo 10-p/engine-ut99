@@ -2593,6 +2593,9 @@ void UWetTexture::ApplyWetTexture()
 	// Any source texture selected yet ?
     if( SourceTexture == NULL ) return;
 
+	// A script can have put in another source since it was loaded.
+	if( !LocalSourceBitmap && (SourceTexture->USize!=USize || SourceTexture->VSize!=VSize || !SourceTexture->HasTexels()) ) return;
+
     BYTE* BitMapAddr     = &Mips(0).DataArray(0);     // pointer
 
 	BYTE* SourceMapAddr;
@@ -3973,6 +3976,9 @@ void UFractalTexture::PostLoad()
 {
 	Super::PostLoad();
 
+	// A place is a byte in each direction.
+	CheckDrawn( 8, 256 );
+
 	UMask = USize - 1;
 	VMask = VSize - 1;
 }
@@ -4156,9 +4162,17 @@ void UFireTexture::PostLoad()
 		else 
 		// Too small: just expand the array.
 		{
-			Sparks.Add( SparksLimit - Sparks.Num() );
+			Sparks.AddZeroed( SparksLimit - Sparks.Num() );
 		}
 		//Sparks.Debug(); 
+	}
+
+	// The number of sparks and their places come from a file.
+	ActiveSparkNum = Clamp<INT>( ActiveSparkNum, 0, Sparks.Num() );
+	for( INT i=0; i<Sparks.Num(); i++ )
+	{
+		Sparks(i).X &= UMask;
+		Sparks(i).Y &= VMask;
 	}
 
 	unguard;
@@ -4278,8 +4292,10 @@ void UFireTexture::Serialize( FArchive& Ar )
 	Ar << Sparks;
 
 	// Expand the compacted array again. Sparks.Num() should always be equal to SparksLimit !
+	if( Ar.IsLoading() )
+		SparksLimit = Clamp<INT>( SparksLimit, MINSPARKSLIMIT, MAXSPARKSLIMIT );
 	if( Sparks.Num() < SparksLimit )
-		Sparks.Add( SparksLimit - Sparks.Num() );
+		Sparks.AddZeroed( SparksLimit - Sparks.Num() );
 
 	unguard;
 }
@@ -4350,6 +4366,14 @@ void UWaterTexture::PostLoad()
 		// initialize water to average height.
 		for( INT i=0; i< USize * VSize / 2; i++ )
 			SourceFields[i] = 128;
+	}
+
+	// The number of drops and their places come from a file. The water has half the size of the picture.
+	NumDrops = Clamp<INT>( NumDrops, 0, MaxDrops );
+	for( INT i=0; i<MaxDrops; i++ )
+	{
+		Drops[i].X &= UMask >> 1;
+		Drops[i].Y &= VMask >> 1;
 	}
 
 	unguard;
@@ -4670,6 +4694,12 @@ void UWetTexture::PostLoad()
 		 SourceTexture->Unlock( Info );
 	}
 
+	if( !SourceTexture->HasTexels() )
+	{
+		SourceTexture = NULL;
+		return;
+	}
+
 	// Make sure this is the same size as our displacement-waves texture.
 	if( ( SourceTexture->UBits  != UBits) || (SourceTexture->VBits  != VBits)  )
 	{
@@ -4842,7 +4872,7 @@ void UIceTexture::PostLoad()
 			SourceTexture->Unlock( Info );
 		}
 
-		if  (  ((USize<8) || (VSize<8))  )
+		if  (  (USize<8) || (VSize<8) || !SourceTexture->HasTexels()  )
 		{
 			SourceTexture = NULL;
 			GlassTexture =  NULL;
@@ -5030,6 +5060,10 @@ void UIceTexture::RenderIce(FLOAT DeltaTime)
 
     // Safety & update checks. 
 	if( (GlassTexture == NULL) || (SourceTexture == NULL) ) return;
+	if( SourceTexture->USize!=USize || SourceTexture->VSize!=VSize || GlassTexture->USize!=USize || GlassTexture->VSize!=VSize )
+		return;
+	if( !SourceTexture->HasTexels() || !GlassTexture->HasTexels() )
+		return;
 
 	MoveIcePosition(DeltaTime);
 

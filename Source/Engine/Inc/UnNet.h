@@ -28,6 +28,9 @@ class		UDemoPlayPendingLevel;
 	Types.
 -----------------------------------------------------------------------------*/
 
+// The largest package a client gets from a server.
+enum {MAX_DOWNLOAD_SIZE       = 1<<30 };
+
 // Up to this many reliable channel bunches may be buffered.
 enum {RELIABLE_BUFFER         = 128   }; // Power of 2 >= 1.
 #if ENGINE_VERSION<230

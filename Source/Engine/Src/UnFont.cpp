@@ -29,7 +29,12 @@ void UFont::Serialize( FArchive& Ar )
 		Ar << CharRemap << IsRemapped;
 	else
 		IsRemapped = 0; // As v436 does, a pre-v69 font is never remapped.
-	check(!(CharactersPerPage&(CharactersPerPage-1)));
+	if( CharactersPerPage<=0 || (CharactersPerPage&(CharactersPerPage-1)) )
+	{
+		// Characters are divided by it.
+		debugf( NAME_Warning, TEXT("%s has %i characters on a page"), GetFullName(), CharactersPerPage );
+		CharactersPerPage = NUM_FONT_CHARS;
+	}
 	if( !GLazyLoad )
 		for( INT c=0,p=0; c<256; c+=CharactersPerPage,p++ )
 			if( p<Pages.Num() && Pages(p).Texture )

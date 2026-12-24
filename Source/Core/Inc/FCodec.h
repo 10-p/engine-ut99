@@ -10,9 +10,11 @@ Revision history:
 	Coder/decoder base class.
 -----------------------------------------------------------------------------*/
 
+// Decode returns 0 for data that is damaged. It comes from downloads, so nothing in it can be relied on.
 class FCodec
 {
 public:
+	enum {MAX_DECODED_SIZE=1<<30};
 	virtual UBOOL Encode( FArchive& In, FArchive& Out )=0;
 	virtual UBOOL Decode( FArchive& In, FArchive& Out )=0;
 };
@@ -170,7 +172,7 @@ public:
 				if( In.AtEnd() )
 					return 0;
 				In << C;
-				if( C<2 )
+				if( C<2 || Out.Tell()>MAX_DECODED_SIZE )
 					return 0;
 				while( C-->RLE_LEAD )
 					Out << B;
@@ -222,9 +224,11 @@ private:
 				Writer << B;
 			}
 		}
-		// Reads a tree of at most 256 leaves; returns whether it is one.
-		UBOOL ReadTable( FBitReader& Reader, INT& Leaves )
+		// Reads a tree of at most 256 leaves, no deeper than the number of bytes there are; returns whether it is one.
+		UBOOL ReadTable( FBitReader& Reader, INT& Leaves, INT Depth=0 )
 		{
+			if( Depth>255 || Reader.AtEnd() )
+				return 0;
 			if( Reader.ReadBit() )
 			{
 				if( ++Leaves > 256 )
@@ -232,7 +236,7 @@ private:
 				for( INT i=0; i<2; i++ )
 				{
 					Child.AddItem( new FHuffman( -1 ) );
-					if( !Child( i )->ReadTable( Reader, Leaves ) )
+					if( !Child( i )->ReadTable( Reader, Leaves, Depth+1 ) )
 						return 0;
 				}
 			}
@@ -311,8 +315,8 @@ public:
 	UBOOL Decode( FArchive& In, FArchive& Out )
 	{
 		guard(FCodecHuffman::Decode);
-		INT Total, Leaves=1;
-		if( In.TotalSize()-In.Tell() < 4 )
+		INT Total=0, Leaves=1;
+		if( In.TotalSize()-In.Tell()<=(INT)sizeof(Total) )
 			return 0;
 		In << Total;
 		TArray<BYTE> InArray( In.TotalSize()-In.Tell() );
@@ -322,15 +326,17 @@ public:
 		if( !Root.ReadTable( Reader, Leaves ) )
 			return 0;
 		// Every symbol takes a bit or more. A tree of one leaf takes none, and no encoder writes one for data.
-		if( Total<0 || (SQWORD)Total>(SQWORD)InArray.Num()*8 || (Total>0 && Root.Ch!=-1) )
+		if( Total<0 || Total>MAX_DECODED_SIZE || (SQWORD)Total>(SQWORD)InArray.Num()*8 || (Total>0 && Root.Ch!=-1) )
 			return 0;
 		while( Total-- > 0 )
 		{
 			FHuffman* Node = &Root;
 			while( Node->Ch==-1 )
+			{
+				if( Reader.AtEnd() )
+					return 0;
 				Node = Node->Child( Reader.ReadBit() );
-			if( Reader.IsError() )
-				return 0;
+			}
 			BYTE B = Node->Ch;
 			Out << B;
 		}
@@ -403,20 +409,22 @@ private:
 	UBOOL Code( FArchive& In, FArchive& Out, INT Step, INT First, UBOOL (FCodec::*Func)(FArchive&,FArchive&) )
 	{
 		guard(FCodecFull::Code);
-		UBOOL Result = 1;
 		TArray<BYTE> InData, OutData;
+		UBOOL Good=0;
 		for( INT i=0; i<Codecs.Num(); i++ )
 		{
 			FBufferReader Reader(InData);
 			FBufferWriter Writer(OutData);
-			Result &= (Codecs(First + Step*i)->*Func)( *(i ? &Reader : &In), *(i<Codecs.Num()-1 ? &Writer : &Out) );
+			Good = (Codecs(First + Step*i)->*Func)( *(i ? &Reader : &In), *(i<Codecs.Num()-1 ? &Writer : &Out) );
+			if( !Good && Step<0 )
+				break;	// Encoding has no result.
 			if( i<Codecs.Num()-1 )
 			{
 				InData = OutData;
 				OutData.Empty();
 			}
 		}
-		return Result;
+		return Good;
 		unguard;
 	}
 public:
