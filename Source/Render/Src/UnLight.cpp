@@ -638,6 +638,7 @@ void FLightManager::Merge( FTextureInfo& Tex, BYTE Effect, INT Key, FLightInfo* 
 	Dest   += Info->MinV * Tex.USize;
 	Stream += Info->MinV * Tex.USize;
 
+	BYTE Temp[MAX_LIGHTMAP_SIZE];
 	for( INT i=Info->MinV; i<Info->MaxV; i++ )
 	{
 		BYTE* NewSrc = Src;
@@ -645,7 +646,6 @@ void FLightManager::Merge( FTextureInfo& Tex, BYTE Effect, INT Key, FLightInfo* 
 		// Execute merge-time effects.
 		if( FXDetect )
 		{
-			BYTE Temp[MAX_LIGHTMAP_SIZE];
 			NewSrc = Temp;
 			if( Effect==LE_TorchWaver )
 			{
