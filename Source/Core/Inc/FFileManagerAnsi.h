@@ -150,7 +150,7 @@ public:
 		if( fseek(File,InPos,SEEK_SET) )
 		{
 			ArIsError = 1;
-			Error->Logf( LocalizeError("SeekFailed",TEXT("Core")) );
+			Error->Logf( TEXT("%s"), LocalizeError("SeekFailed",TEXT("Core")) );
 		}
 		Pos = InPos;
 	}
@@ -165,7 +165,7 @@ public:
 		if( File && fclose( File ) )
 		{
 			ArIsError = 1;
-			Error->Logf( LocalizeError("WriteFailed",TEXT("Core")) );
+			Error->Logf( TEXT("%s"), LocalizeError("WriteFailed",TEXT("Core")) );
 		}
 		return !ArIsError;
 		unguardSlow;
@@ -193,7 +193,7 @@ public:
 		if( BufferCount && fwrite( Buffer, BufferCount, 1, File )!=1 )
 		{
 			ArIsError = 1;
-			Error->Logf( LocalizeError("WriteFailed",TEXT("Core")) );
+			Error->Logf( TEXT("%s"), LocalizeError("WriteFailed",TEXT("Core")) );
 		}
 		BufferCount=0;
 	}

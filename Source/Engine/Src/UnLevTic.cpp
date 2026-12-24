@@ -684,7 +684,7 @@ void ULevel::TickNetServer( FLOAT DeltaSeconds )
 	// Log message.
 	// As v436 does, both times are rounded, so the title updates on the half second.
 	if( appRound(TimeSeconds-DeltaSeconds)!=appRound(TimeSeconds) )
-		debugf( NAME_Title, LocalizeProgress("RunningNet"), *GetLevelInfo()->Title, *URL.Map, NetDriver->ClientConnections.Num() );
+		debugf( NAME_Title, TEXT("%s"), *FillText( LocalizeProgress("RunningNet"), *GetLevelInfo()->Title, *URL.Map, NetDriver->ClientConnections.Num() ) );
 
 	// Stats.
 	if( Updated )

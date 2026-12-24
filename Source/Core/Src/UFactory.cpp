@@ -130,7 +130,7 @@ UObject* UFactory::StaticImportObject
 	if( !InFactory )
 		for( INT i=0; i<Factories.Num(); i++ )
 			delete Factories(i);
-	Warn->Logf( LocalizeError("NoFindImport"), Filename );
+	Warn->Logf( TEXT("%s"), *FillText( LocalizeError("NoFindImport"), Filename ) );
 	return NULL;
 	unguard;
 }

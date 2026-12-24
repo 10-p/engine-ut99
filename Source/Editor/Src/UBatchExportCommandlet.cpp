@@ -47,19 +47,30 @@ class UBatchExportCommandlet : public UCommandlet
 		UObject* Package = LoadPackage(NULL,*Pkg,LOAD_NoFail);
 		if( !GFileManager->MakeDirectory( *Path, 1 ) )
 			appErrorf( TEXT("Failed to make directory %s"), *Path );
+		INT Failed=0;
 		for( TObjectIterator<UObject> It; It; ++It )
 		{
 			if( It->IsA(Class) && It->IsIn(Package) )
 			{
+				// A class C++ alone declares has no script to export.
+				UClass* ItClass = Cast<UClass>( *It );
+				if( ItClass && !ItClass->ScriptText )
+					continue;
 				FString Filename = Path * It->GetName() + TEXT(".") + Ext;
 				if( UExporter::ExportToFile(*It, NULL, *Filename, 1, 0) )
 					GWarn->Logf( TEXT("Exported %s to %s"), It->GetFullName(), *Filename );
 				else
-					appErrorf(TEXT("Can't export %s to file %s"),It->GetFullName(),*Filename);
+				{
+					// The others are still exported.
+					GWarn->Logf( TEXT("Can't export %s to file %s"), It->GetFullName(), *Filename );
+					Failed++;
+				}
 			}
 		}
+		if( Failed )
+			GWarn->Logf( TEXT("%i object(s) could not be exported"), Failed );
 		GIsRequestingExit=1;
-		return 0;
+		return Failed!=0;
 		unguard;
 	}
 };

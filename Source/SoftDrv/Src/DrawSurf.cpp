@@ -1355,8 +1355,8 @@ static FTexSetup* LightPassPentiumFog( FTexSetup* Setup )
 				Photon[X].DH \
 				=	Colors \
 				[	Mips[imip].Data.PtrBYTE \
-					[	((Tex.DH&Mips[imip].Mask.DL)>>(32-ubits)) \
-					+	((Tex.DH&Mips[imip].Mask.DL)<<(ubits   )) ] ]; \
+					[	((Tex.DH&Mips[imip].Mask.DL)>>((32-ubits)&31)) \
+					|	((Tex.DH&Mips[imip].Mask.DL)<<(ubits        )) ] ]; \
 				Tex.Q += DTex.Q; \
 			} while( ++X < NX ); \
 			/* Photon[X-1].DH = Colors[255]; indicator ?*/\

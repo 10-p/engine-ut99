@@ -159,30 +159,29 @@ void UNOpenALAudioSubsystem::StaticConstructor()
 	new(GetClass(), TEXT("UseReverb"),          RF_Public)UBoolProperty  ( CPP_PROPERTY( UseReverb          ), TEXT("Audio"), CPF_Config );
 	new(GetClass(), TEXT("UseHRTF"),            RF_Public)UBoolProperty  ( CPP_PROPERTY( UseHRTF            ), TEXT("Audio"), CPF_Config );
 	new(GetClass(), TEXT("MusicInterpolation"), RF_Public)UByteProperty  ( CPP_PROPERTY( MusicInterpolation ), TEXT("Audio"), CPF_Config );
+
+	// Compiled defaults of the class.
+	OutputRate         = DEFAULT_OUTPUT_RATE;
+	MasterVolume       = 255;
+	SoundVolume        = 127;
+	MusicVolume        = 63;
+	AmbientFactor      = 0.6f;
+	DopplerFactor      = 0.01f;
+	UseReverb          = 1;
+	UseHRTF            = 0;	// the player's choice (see Init)
+	MusicInterpolation = XMP_INTERP_LINEAR;
 	unguardSlow;
 }
 
 UNOpenALAudioSubsystem::UNOpenALAudioSubsystem()
 {
-	OutputRate = DEFAULT_OUTPUT_RATE;
-	MasterVolume = 255;
-	SoundVolume = 127;
-	MusicVolume = 63;
-	AmbientFactor = 0.6f;
-	DopplerFactor = 0.01f;
-	UseHRTF = false;	// the player's choice (see Init)
-	UseReverb = true;
+	// The object starts as a copy of the class defaults, ini values included.
 	ReverbKind = REVERB_EAX;
-	MusicInterpolation = XMP_INTERP_LINEAR;
 }
 
 UBOOL UNOpenALAudioSubsystem::Init()
 {
 	guard(UNOpenALAudioSubsystem::Init)
-
-	// The constructor's defaults overwrite the ini values the class defaults carried, so read the
-	// [NOpenALDrv.NOpenALAudioSubsystem] section onto this instance again (only CPF_Config properties).
-	LoadConfig();
 
 	Viewport = NULL;
 	Device = NULL;

@@ -3713,7 +3713,11 @@ void UObject::execDynamicLoadObject( FFrame& Stack, RESULT_DECL )
 	P_GET_UBOOL_OPTX(bMayFail,0);
 	P_FINISH;
 
-	*(UObject**)Result = StaticLoadObject( Class, NULL, *Name, NULL, LOAD_NoWarn | (bMayFail?LOAD_Quiet:0), NULL );
+	*(UObject**)Result = NULL;
+	if( Class )
+		*(UObject**)Result = StaticLoadObject( Class, NULL, *Name, NULL, LOAD_NoWarn | (bMayFail?LOAD_Quiet:0), NULL );
+	else
+		Stack.Logf( NAME_ScriptWarning, TEXT("DynamicLoadObject: Missing Class") );
 
 	unguardexecSlow;
 }

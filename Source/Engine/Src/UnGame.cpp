@@ -57,7 +57,7 @@ void UGameEngine::UpdateConnectingMessage()
 			if( GPendingLevel->DemoRecDriver )
 				SetProgress( TEXT(""), *GPendingLevel->URL.Map, 60.0 );
 			else
-				SetProgress( LocalizeProgress("ConnectingText"), *FString::Printf( LocalizeProgress("ConnectingURL"), *GPendingLevel->URL.Host, *GPendingLevel->URL.Map ), 60.0 );
+				SetProgress( LocalizeProgress("ConnectingText"), *FillText( LocalizeProgress("ConnectingURL"), *GPendingLevel->URL.Host, *GPendingLevel->URL.Map ), 60.0 );
 		}
 	}
 	unguard;
@@ -160,7 +160,7 @@ void UGameEngine::Init()
 	if( Client )
 	{
 		if( !LoadMap( FURL(TEXT("Entry")), NULL, NULL, Error ) )
-			appErrorf( LocalizeError("FailedBrowse"), TEXT("Entry"), *Error );
+			appErrorf( TEXT("%s"), *FillText( LocalizeError("FailedBrowse"), TEXT("Entry"), *Error ) );
 		Exchange( GLevel, GEntry );
 #ifdef PLATFORM_LOW_MEMORY
 		// Purge unused objects and flush caches.
@@ -185,7 +185,7 @@ void UGameEngine::Init()
 		appStrcpy( Parm, *FURL::DefaultLocalMap );
 	FURL URL( &DefaultURL, Parm, TRAVEL_Partial );
 	if( !URL.Valid )
-		appErrorf( LocalizeError("InvalidUrl"), Parm );
+		appErrorf( TEXT("%s"), *FillText( LocalizeError("InvalidUrl"), Parm ) );
 	UBOOL Success = Browse( URL, NULL, Error );
 
 	// If waiting for a network connection, go into the starting level.
@@ -203,7 +203,7 @@ void UGameEngine::Init()
 			GLevel = GEntry;
 	}
 #else
-		appErrorf( LocalizeError("FailedBrowse"), Parm, *Error );
+		appErrorf( TEXT("%s"), *FillText( LocalizeError("FailedBrowse"), Parm, *Error ) );
 #endif
 
 	// Open initial Viewport.
@@ -349,6 +349,25 @@ static UBOOL IsClientSetBlocked( const TCHAR* Cmd )
 }
 
 //
+// OPEN and START on a server without a player of its own: at the end of the tick, with its clients.
+//
+static ETravelType GServerTravelType = TRAVEL_Relative;	// How the next URL of the level is read.
+static UBOOL ServerBrowseCommand( UGameEngine* Engine, const TCHAR* Text, ETravelType Type )
+{
+	guard(ServerBrowseCommand);
+	if( !Engine->GLevel || (Engine->Client && Engine->Client->Viewports.Num()) )
+		return 0;
+	if( Engine->GLevel->GetLevelInfo()->NextURL==TEXT("") )
+	{
+		GServerTravelType = Type;
+		Engine->GLevel->GetLevelInfo()->NextSwitchCountdown = 0.f;
+		Engine->GLevel->GetLevelInfo()->eventServerTravel( Text, 0 );
+	}
+	return 1;
+	unguard;
+}
+
+//
 // This always going to be the last exec handler in the chain. It
 // handles passing the command to all other global handlers.
 //
@@ -375,7 +394,7 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		if( Client && Client->Viewports.Num() )
 			SetClientTravel( Client->Viewports(0), Str, 0, TRAVEL_Partial );
 		else
-		if( !Browse( FURL(&LastURL,Str,TRAVEL_Partial), NULL, Error ) && Error!=TEXT("") )
+		if( !ServerBrowseCommand( this, Str, TRAVEL_Partial ) && !Browse( FURL(&LastURL,Str,TRAVEL_Partial), NULL, Error ) && Error!=TEXT("") )
 			Ar.Logf( TEXT("Open failed: %s"), *Error );
 		return 1;
 	}
@@ -385,7 +404,7 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		if( Client && Client->Viewports.Num() )
 			SetClientTravel( Client->Viewports(0), Str, 0, TRAVEL_Absolute );
 		else
-		if( !Browse( FURL(&LastURL,Str,TRAVEL_Absolute), NULL, Error ) && Error!=TEXT("") )
+		if( !ServerBrowseCommand( this, Str, TRAVEL_Absolute ) && !Browse( FURL(&LastURL,Str,TRAVEL_Absolute), NULL, Error ) && Error!=TEXT("") )
 			Ar.Logf( TEXT("Start failed: %s"), *Error );
 		return 1;
 	}
@@ -636,7 +655,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		{
 			// Invalid link.
 			guard(InvalidLink);
-			Error = FString::Printf( LocalizeError("InvalidLink"), *URL.Map );
+			Error = FillText( LocalizeError("InvalidLink"), *URL.Map );
 			unguard;
 			return 0;
 		}
@@ -661,7 +680,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// Unknown URL.
 		guard(UnknownURL);
-		Error = FString::Printf( LocalizeError("InvalidUrl"), *URL.String() );
+		Error = FillText( LocalizeError("InvalidUrl"), *URL.String() );
 		unguard;
 		return 0;
 	}
@@ -669,7 +688,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// Handle failure URL.
 		guard(FailedURL);
-		debugf( NAME_Log, LocalizeError("AbortToEntry") );
+		debugf( NAME_Log, TEXT("%s"), LocalizeError("AbortToEntry") );
 		if( GLevel && GLevel!=GEntry )
 		{
 			if( GLevel->BrushTracker )
@@ -1188,7 +1207,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		}
 		FString Error;
 		if( !GLevel->Listen( Error ) )
-			appErrorf( LocalizeError("ServerListen"), *Error );
+			appErrorf( TEXT("%s"), *FillText( LocalizeError("ServerListen"), *Error ) );
 	}
 	unguard;
 
@@ -1807,7 +1826,9 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			}
 			debugf( TEXT("Server switch level: %s"), *GLevel->GetLevelInfo()->NextURL );
 			FString Error;
-			Browse( FURL(&LastURL,*GLevel->GetLevelInfo()->NextURL,TRAVEL_Relative), &TravelInfo, Error );
+			const ETravelType TravelType = GServerTravelType;
+			GServerTravelType = TRAVEL_Relative;
+			Browse( FURL(&LastURL,*GLevel->GetLevelInfo()->NextURL,TravelType), &TravelInfo, Error );
 			GLevel->GetLevelInfo()->NextURL = TEXT("");
 			return;
 		}
@@ -1854,7 +1875,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			// Pending connect failed.
 			guard(PendingFailed);
 			SetProgress( LocalizeError("ConnectionFailed"), *GPendingLevel->Error, 4.0 );
-			debugf( NAME_Log, LocalizeError("Pending"), *GPendingLevel->URL.String(), *GPendingLevel->Error );
+			debugf( NAME_Log, TEXT("%s"), *FillText( LocalizeError("Pending"), *GPendingLevel->URL.String(), *GPendingLevel->Error ) );
 			// As v436 does, pass the server's FAILCODE, recorded by the pending level, to the console
 			// (e.g. to prompt for a password).
 			if( GPendingLevel->FailCode!=TEXT("") && Client && Client->Viewports.Num() && Client->Viewports(0) && Client->Viewports(0)->Console )

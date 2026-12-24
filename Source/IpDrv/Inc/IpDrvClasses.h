@@ -113,7 +113,7 @@ public:
         AUdpLink_eventReceivedBinary_Parms Parms;
         Parms.Addr=Addr;
         Parms.Count=Count;
-        appMemcpy(&Parms.B,&B,sizeof(Parms.B));
+        appMemcpy(Parms.B,B,sizeof(Parms.B));
         ProcessEvent(FindFunctionChecked(IPDRV_ReceivedBinary),&Parms);
     }
     void eventReceivedLine(FIpAddr Addr, const FString& Line)
@@ -190,7 +190,7 @@ public:
     {
         ATcpLink_eventReceivedBinary_Parms Parms;
         Parms.Count=Count;
-        appMemcpy(&Parms.B,&B,sizeof(Parms.B));
+        appMemcpy(Parms.B,B,sizeof(Parms.B));
         ProcessEvent(FindFunctionChecked(IPDRV_ReceivedBinary),&Parms);
     }
     void eventReceivedLine(const FString& Line)

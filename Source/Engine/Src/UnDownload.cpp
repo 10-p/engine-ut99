@@ -94,15 +94,15 @@ void UDownload::ReceiveData( BYTE* Data, INT Count )
 		if( RecvFileAr->IsError() )
 		{
 			// Write failed.
-			DownloadError( *FString::Printf( LocalizeError("NetWrite"), TempFilename ) );
+			DownloadError( *FillText( LocalizeError("NetWrite"), TempFilename ) );
 			return;
 		}
 
 		// Successful.
 		Transfered += Count;
 		TCHAR Msg1[256], Msg2[256];
-		appSprintf( Msg1, LocalizeProgress( (Info->PackageFlags & PKG_ClientOptional) ? "ReceiveOptionalFile" : "ReceiveFile" ), Info->Parent->GetName() );
-		appSprintf( Msg2, LocalizeProgress("ReceiveSize"), Info->FileSize/1024, 100.f*Transfered/Info->FileSize );
+		appSprintf( Msg1, TEXT("%s"), *FillText( LocalizeProgress( (Info->PackageFlags & PKG_ClientOptional) ? "ReceiveOptionalFile" : "ReceiveFile" ), Info->Parent->GetName() ) );
+		appSprintf( Msg2, TEXT("%s"), *FillText( LocalizeProgress("ReceiveSize"), Info->FileSize/1024, 100.f*Transfered/Info->FileSize ) );
 		Connection->Driver->Notify->NotifyProgress( Msg1, Msg2, 4.f );
 	}
 
@@ -139,7 +139,7 @@ void UDownload::DownloadDone()
 	appSprintf( Dest, TEXT("%s") PATH_SEPARATOR TEXT("%s.uxx"), *GSys->CachePath, Info->Guid.String() );
 
 	if( !*Error && Transfered==0 )
-		DownloadError( *FString::Printf( LocalizeError("NetRefused"), Info->Parent->GetName() ) );
+		DownloadError( *FillText( LocalizeError("NetRefused"), Info->Parent->GetName() ) );
 
 	if( !*Error && IsCompressed )
 	{

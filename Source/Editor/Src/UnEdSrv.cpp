@@ -41,7 +41,7 @@ void UEditorEngine::ExecMacro( const TCHAR* Filename, FOutputDevice& Ar )
 		Text->RemoveFromRoot();
 		delete Text;
 	}
-	else Ar.Logf( NAME_ExecWarning, LocalizeError("FileNotFound",TEXT("UEditorEngine")), Filename );
+	else Ar.Logf( NAME_ExecWarning, TEXT("%s"), *FillText( LocalizeError("FileNotFound",TEXT("UEditorEngine")), Filename ) );
 
 	unguard;
 }
@@ -96,7 +96,7 @@ UBOOL UEditorEngine::SafeExec( const TCHAR* InStr, FOutputDevice& Ar )
 			ObjectName = FileName;
 			for( ; ; )
 			{
-				INT i=ObjectName.InStr(PATH_SEPARATOR);
+				INT i=ObjectName.InStr(TEXT("\\"));
 				if( i==-1 )
 					i=ObjectName.InStr(TEXT("/"));
 				if( i==-1 )
@@ -145,7 +145,7 @@ UBOOL UEditorEngine::SafeExec( const TCHAR* InStr, FOutputDevice& Ar )
 				Pkg = CreatePackage( NULL, PackageName );
 			}
 			Pkg = LoadPackage( Pkg, TempFname, 0 );
-			if( *PackageName )
+			if( *PackageName && Pkg )
 				ResetLoaders( Pkg, 0, 1 );
 			GCache.Flush();
 			if( !ParentContext )
@@ -172,7 +172,7 @@ UBOOL UEditorEngine::SafeExec( const TCHAR* InStr, FOutputDevice& Ar )
 				{
 					// Deduce package name from filename.
 					TCHAR* End = TempFname + appStrlen(TempFname);
-					while( End>TempFname && End[-1]!=PATH_SEPARATOR[0] && End[-1]!='/' )
+					while( End>TempFname && End[-1]!='\\' && End[-1]!='/' )
 						End--;
 					appStrncpy( TempName, End, NAME_SIZE );
 					if( appStrchr(TempName,'.') )
@@ -2263,7 +2263,7 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 				{
 					ATeleporter& Teleporter = *(ATeleporter *)Level->Actors(i);
 					Results->Logf( TEXT("   %s\r\n"), *Teleporter.URL );
-					if( appStrchr(*Teleporter.URL,'//') )
+					if( appStrstr(*Teleporter.URL,TEXT("//")) )
 						External++;
 					else
 						Internal++;

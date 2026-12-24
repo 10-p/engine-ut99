@@ -154,7 +154,7 @@ void UHTTPDownload::Tick()
 		else if( ResolveInfo->GetError() )
 		{
 			// Host name resolution just now failed.
-			DownloadError( *FString::Printf( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), (*(*ProxyServerHost)) ? *ProxyServerHost : *DownloadURL.Host ) );
+			DownloadError( *FillText( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), (*(*ProxyServerHost)) ? *ProxyServerHost : *DownloadURL.Host ) );
 			HTTPState = HTTP_Closed;
 			delete ResolveInfo;
 			ResolveInfo = NULL;
@@ -262,7 +262,7 @@ void UHTTPDownload::Tick()
 		if( Headers.Num()>256 || ReceivedData.Num()>65536 )
 		{
 			// The header is over its size.
-			DownloadError( *FString::Printf( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), *DownloadURL.String() ) );
+			DownloadError( *FillText( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), *DownloadURL.String() ) );
 			HTTPState = HTTP_Closed;
 			return;
 		}
@@ -281,7 +281,7 @@ void UHTTPDownload::Tick()
 					// Check we got a 200 OK.
 					if( Headers(0).Mid(Headers(0).InStr(TEXT(" ")),5) != TEXT(" 200 ") )
 					{
-						DownloadError( *FString::Printf( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), *DownloadURL.String() ) );
+						DownloadError( *FillText( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), *DownloadURL.String() ) );
 						HTTPState = HTTP_Closed;
 						return;
 					}
@@ -439,7 +439,7 @@ void UHTTPDownload::WebTick()
 	if( Status==WEBHTTP_Failed )
 	{
 		debugf( TEXT("HTTPDownload: fetch failed after %i bytes"), Transfered );
-		DownloadError( *FString::Printf( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), *DownloadURL.String() ) );
+		DownloadError( *FillText( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), *DownloadURL.String() ) );
 		HTTPState = HTTP_Closed;
 		return;
 	}

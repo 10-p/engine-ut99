@@ -261,7 +261,7 @@ void UNSDLViewport::UpdateWindowFrame()
 	char WindowName[80];
 	if( !GIsEditor || (Actor->ShowFlags&SHOW_PlayerCtrl) )
 	{
-		appSprintf( WindowName, LocalizeGeneral("Product","Core") );
+		appSprintf( WindowName, TEXT("%s"), LocalizeGeneral("Product","Core") );
 	}
 	else switch( Actor->RendMap )
 	{

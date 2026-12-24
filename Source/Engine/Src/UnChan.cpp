@@ -1335,7 +1335,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 							if( SendFileAr )
 							{
 								// Accepted! Now initiate file sending.
-								debugf( NAME_DevNet, LocalizeProgress("NetSend"), SrcFilename );
+								debugf( NAME_DevNet, TEXT("%s"), *FillText( LocalizeProgress("NetSend"), SrcFilename ) );
 								PackageIndex = i;
 								SendGuid     = Guid;
 								SendSize     = SendFileAr->TotalSize();
@@ -1355,7 +1355,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 		delete SendFileAr;
 		SendFileAr = NULL;
 	}
-	debugf( NAME_DevNet, LocalizeError("NetInvalid") );
+	debugf( NAME_DevNet, TEXT("%s"), LocalizeError("NetInvalid") );
 	FOutBunch RefuseBunch( this, 1 );
 	SendBunch( &RefuseBunch, 0 );
 	unguard;

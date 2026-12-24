@@ -1315,6 +1315,12 @@ UBOOL UTextureExporterPCX::ExportBinary( UObject* Object, const TCHAR* Type, FAr
 {
 	guard(UTextureExporterPCX::ExportBinary);
 	UTexture* Texture = CastChecked<UTexture>( Object );
+
+	// A texture that is made while the game runs has no picture here.
+	if( Texture->Mips.Num() )
+		Texture->Mips(0).DataArray.Load();
+	if( !Texture->Mips.Num() || !Texture->Mips(0).DataArray.Num() )
+		return 0;
 	INT i;
 
 	// Set all PCX file header properties.
@@ -1411,6 +1417,12 @@ UBOOL UTextureExporterBMP::ExportBinary( UObject* Object, const TCHAR* Type, FAr
 {
 	guard(UTextureExporterBMP::ExportBinary);
 	UTexture* Texture = CastChecked<UTexture>( Object );
+
+	// A texture that is made while the game runs has no picture here.
+	if( Texture->Mips.Num() )
+		Texture->Mips(0).DataArray.Load();
+	if( !Texture->Mips.Num() || !Texture->Mips(0).DataArray.Num() )
+		return 0;
 	INT i;
 
 	// Figure out format.

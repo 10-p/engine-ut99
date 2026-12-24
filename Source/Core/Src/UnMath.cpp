@@ -168,7 +168,7 @@ FBox::FBox( const FVector* Points, INT Count )
 FVector FVector::SafeNormal() const
 {
 	FLOAT SquareSum = X*X + Y*Y + Z*Z;
-	if( SquareSum < SMALL_NUMBER )
+	if( !(SquareSum >= SMALL_NUMBER) ) // NaN has no direction either.
 		return FVector( 0.0, 0.0, 0.0 );
 
 	FLOAT Size = appSqrt(SquareSum); 

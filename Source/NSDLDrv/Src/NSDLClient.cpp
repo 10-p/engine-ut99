@@ -488,7 +488,7 @@ void UNSDLClient::TryRenderDevice( UViewport* Viewport, const char* ClassName, U
 		}
 		else
 		{
-			debugf( NAME_Log, LocalizeError("Failed3D") );
+			debugf( NAME_Log, TEXT("%s"), LocalizeError("Failed3D") );
 			delete Viewport->RenDev;
 			Viewport->RenDev = NULL;
 		}

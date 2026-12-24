@@ -157,41 +157,30 @@ class UMasterServerCommandlet : public UCommandlet
 	{
 		guard(ListenSockets);
 
-		// Check for heartbeats...
-		INT SocketStatus = 1;
-		while ( SocketStatus == 1 )
+		// Check for heartbeats... Where no TCP socket is waited for below, this is the place to wait.
+		INT SocketStatus = SocketReady( ListenSocket.Socket, SOCKET_Readable, OpMode==TEXT("TCPLink") ? 0 : 1000 );
+		while ( SocketStatus > 0 )
 		{
 			ANSICHAR Buffer[1024];
 			sockaddr_in FromAddr;
 			socklen_t FromSize = sizeof(FromAddr);
-			fd_set SocketSet;
-			TIMEVAL SelectTime = {0, 0};
-			FD_ZERO( &SocketSet );
-			FD_SET( ListenSocket.Socket, &SocketSet );
-			SocketStatus = select(0, &SocketSet, 0, 0, &SelectTime );
-			if (SocketStatus == 1)
-			{
-				INT BytesReceived = recvfrom( ListenSocket.Socket, Buffer, sizeof(Buffer)-1, 0, (LPSOCKADDR)&FromAddr, &FromSize );
-				if( BytesReceived != SOCKET_ERROR ) {
-					// Received data.
-					OpStats.BytesReceived += BytesReceived;
-					Buffer[BytesReceived] = 0;
-					FString Message = FString(appFromAnsi((ANSICHAR*)Buffer));
-					ServiceMessage( Message, &FromAddr );
-				} else {
-					GWarn->Logf( TEXT("!! Error while polling socket: %i"), WSAGetLastError() );
-				}
+			INT BytesReceived = recvfrom( ListenSocket.Socket, Buffer, sizeof(Buffer)-1, 0, (LPSOCKADDR)&FromAddr, &FromSize );
+			if( BytesReceived != SOCKET_ERROR ) {
+				// Received data.
+				OpStats.BytesReceived += BytesReceived;
+				Buffer[BytesReceived] = 0;
+				FString Message = FString(appFromAnsi((ANSICHAR*)Buffer));
+				ServiceMessage( Message, &FromAddr );
+			} else {
+				GWarn->Logf( TEXT("!! Error while polling socket: %i"), WSAGetLastError() );
 			}
+			SocketStatus = SocketReady( ListenSocket.Socket, SOCKET_Readable, 0 );
 		}
 
 		// Check for queued connections...
 		if ( OpMode == TEXT("TCPLink") )
 		{
-			TIMEVAL SelectTime = {1, 0};
-			fd_set SocketSet;
-			FD_ZERO( &SocketSet );
-			FD_SET( TCPSocket.Socket, &SocketSet );
-			SocketStatus = select( 0, &SocketSet, 0, 0, &SelectTime );
+			SocketStatus = SocketReady( TCPSocket.Socket, SOCKET_Readable, 100 );
 			if ( SocketStatus == SOCKET_ERROR )
 			{
 				GWarn->Logf( TEXT("!! Error checking socket status: %i"), WSAGetLastError());
@@ -215,6 +204,7 @@ class UMasterServerCommandlet : public UCommandlet
 			setsockopt( IncomingSocket, SOL_SOCKET, SO_SNDBUF, (char*)&SendSize, SizeSize );
 			if( Connections[ConnectionCount] != 0 )
 				closesocket( Connections[ConnectionCount] );
+			ConnectionTimer[ConnectionCount] = 0;
 			Connections[ConnectionCount++] = IncomingSocket;
 			if (ConnectionCount >= 100)
 				ConnectionCount = 0;
@@ -429,12 +419,7 @@ class UMasterServerCommandlet : public UCommandlet
 				appMemset(Buf, 0, sizeof(Buf));
 
 				// Check for a message...
-				fd_set SocketSet;
-				TIMEVAL SelectTime = {0, 0};
-				FD_ZERO( &SocketSet );
-				FD_SET( Connections[i], &SocketSet );
-				INT SocketStatus = select( 0, &SocketSet, 0, 0, &SelectTime );
-				if (SocketStatus == 1)
+				if( SocketReady( Connections[i], SOCKET_Readable, 0 )>0 )
 				{
 					INT BytesReceived = recv( Connections[i], Buf, sizeof(Buf)-1, 0 );
 					if ( BytesReceived == 0 )
@@ -636,7 +621,8 @@ class UMasterServerCommandlet : public UCommandlet
 		// Listen and service.
 		GWarn->Logf( TEXT("!! Listening for and servicing messages.") );
 		NumServers = 0;
-		while (ConsoleReadInput()) {
+		UBOOL Ready = ListenSocket.Socket!=INVALID_SOCKET && (OpMode!=TEXT("TCPLink") || TCPSocket.Socket!=INVALID_SOCKET);
+		while( Ready && !GIsRequestingExit && ConsoleReadInput() ) {
 			ListenSockets();
 
 			DOUBLE CurrentTime = appSeconds();

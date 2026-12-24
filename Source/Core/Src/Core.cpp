@@ -157,6 +157,7 @@ CORE_API UBOOL					GIsStrict=0;					/* Causes all UnrealScript execution warning
 CORE_API UBOOL					GUfrontLog=0;					/* -UFRONTLOG: the port's diagnostic and repeated log lines are written too */
 CORE_API UBOOL					GScriptEntryTag=0;				/* Number of recursive UnrealScript calls currently on the stack */
 CORE_API UBOOL					GLazyLoad=0;					/* Whether TLazyLoad arrays should be lazy-loaded or not */
+CORE_API UBOOL					GKeepDefaults=0;				/* Classes keep the default values of their package, without those of the ini files */
 CORE_API FGlobalMath			GMath;							/* Math code */
 CORE_API URenderDevice*			GRenderDevice=NULL;				/* S3TC Support - Global pointer to current rendering device */
 CORE_API FArchive*				GDummySave=&GArchiveDummySave;	/* No-op save archive */

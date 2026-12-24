@@ -118,6 +118,10 @@ class UUpdateServerCommandlet : public UCommandlet
 				{
 					Result.Empty();
 					GetNextKey( &Message, &Result );
+					TArray<TCHAR>& Chars = Result.GetCharArray();
+					for( INT i=0; i<Result.Len(); i++ )
+						if( (TCHARU)Chars(i)<' ' )
+							Chars(i) = ' ';		// One line for each message.
 					FString LogString;
 					LogString = 
 						FString::Printf(TEXT("%s"), appTimestamp()) + 
@@ -126,7 +130,11 @@ class UUpdateServerCommandlet : public UCommandlet
 						FString::Printf(TEXT("|")) +
 						Result +
 						FString::Printf(TEXT("\r\n"));
-					Log->Serialize( (void*) appToAnsi(*LogString), LogString.Len()*sizeof(ANSICHAR) );
+					if( Log )
+					{
+						Log->Serialize( (void*) appToAnsi(*LogString), LogString.Len()*sizeof(ANSICHAR) );
+						Log->Flush();
+					}
 				} else
 					OpStats.BytesSent += SendResponse(Result, FromAddr);
 			}
@@ -194,8 +202,8 @@ class UUpdateServerCommandlet : public UCommandlet
 					return 1;
 			}
 		}
-		return 1;
 #endif
+		return 1;
 		unguard;
 	}
 
@@ -206,12 +214,7 @@ class UUpdateServerCommandlet : public UCommandlet
 		ANSICHAR Buffer[1024];
 		sockaddr_in FromAddr;
 		socklen_t FromSize = sizeof(FromAddr);
-		fd_set SocketSet;
-		TIMEVAL SelectTime = {1, 0};
-		FD_ZERO( &SocketSet );
-		FD_SET( Socket.Socket, &SocketSet );
-		INT SocketStatus = select( 0, &SocketSet, 0, 0, &SelectTime );
-		if (SocketStatus == 1)
+		if( SocketReady( Socket.Socket, SOCKET_Readable, 1000 )>0 )
 		{
 			INT BytesReceived = recvfrom( Socket.Socket, Buffer, sizeof(Buffer)-1, 0, (LPSOCKADDR)&FromAddr, &FromSize );
 			if( BytesReceived != SOCKET_ERROR ) {
@@ -305,7 +308,7 @@ class UUpdateServerCommandlet : public UCommandlet
 
 		// Listen and service.
 		GWarn->Logf( TEXT("Status: Listening for and servicing messages.") );
-		while (ConsoleReadInput( *ConfigFileName )) {
+		while( Socket.Socket!=INVALID_SOCKET && !GIsRequestingExit && ConsoleReadInput( *ConfigFileName ) ) {
 			ListenSockets();
 		}
 

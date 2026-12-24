@@ -1217,6 +1217,31 @@ inline DWORD GetTypeHash( const FString& S )
 {
 	return appStrihash(*S);
 }
+
+//
+// A value for a text of a language file.
+//
+struct FTextValue
+{
+	enum EKind {VALUE_Text, VALUE_Whole, VALUE_Real} Kind;
+	const TCHAR*	Text;
+	INT				Whole;
+	DOUBLE			Real;
+	FTextValue( const TCHAR* In )	: Kind(VALUE_Text ), Text(In),   Whole(0),       Real(0)  {}
+	FTextValue( INT In )			: Kind(VALUE_Whole), Text(NULL), Whole(In),      Real(In) {}
+	FTextValue( DWORD In )			: Kind(VALUE_Whole), Text(NULL), Whole((INT)In), Real(In) {}
+	FTextValue( DOUBLE In )			: Kind(VALUE_Real ), Text(NULL), Whole(0),       Real(In) {}
+};
+CORE_API FString appFillText( const TCHAR* Text, const FTextValue* Values, INT Count );
+
+//
+// Put values into a text of a language file.
+//
+template<class... T> FString FillText( const TCHAR* Text, const T&... Values )
+{
+	const FTextValue List[] = {FTextValue(Values)..., FTextValue((INT)0)};
+	return appFillText( Text, List, sizeof...(Values) );
+}
 template <> struct TTypeInfo<FString> : public TTypeInfoBase<FString>
 {
 	typedef const TCHAR* ConstInitType;

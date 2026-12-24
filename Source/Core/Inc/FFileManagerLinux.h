@@ -10,7 +10,8 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <cerrno>
-#include <climits>	// PATH_MAX (FindFiles)
+#include <climits>	// PATH_MAX
+#include <strings.h>	// strcasecmp
 #include "FFileManagerGeneric.h"
 
 /*-----------------------------------------------------------------------------
@@ -155,7 +156,7 @@ public:
 		if( fseek(File,InPos,SEEK_SET) )
 		{
 			ArIsError = 1;
-			Error->Logf( LocalizeError("SeekFailed",TEXT("Core")) );
+			Error->Logf( TEXT("%s"), LocalizeError("SeekFailed",TEXT("Core")) );
 		}
 		Pos = InPos;
 	}
@@ -170,7 +171,7 @@ public:
 		if( File && fclose( File ) )
 		{
 			ArIsError = 1;
-			Error->Logf( LocalizeError("WriteFailed",TEXT("Core")) );
+			Error->Logf( TEXT("%s"), LocalizeError("WriteFailed",TEXT("Core")) );
 		}
 		File = NULL;
 		return !ArIsError;
@@ -199,7 +200,7 @@ public:
 		if( BufferCount && fwrite( Buffer, BufferCount, 1, File )!=1 )
 		{
 			ArIsError = 1;
-			Error->Logf( LocalizeError("WriteFailed",TEXT("Core")) );
+			Error->Logf( TEXT("%s"), LocalizeError("WriteFailed",TEXT("Core")) );
 		}
 		BufferCount=0;
 	}
@@ -246,11 +247,68 @@ class FFileManagerLinux : public FFileManagerGeneric
 		struct stat St;
 		return stat( Path, &St )==0 && S_ISDIR(St.st_mode);
 	}
+#ifdef PLATFORM_CASE_SENSITIVE_FS
+	// Rewrites each part of Path that does not exist to the directory entry that differs only in case; false when
+	// there is none.
+	static UBOOL MatchPathCase( ANSICHAR* Path )
+	{
+		for( ANSICHAR* Part=Path; *Part; )
+		{
+			ANSICHAR* End = Part;
+			while( *End && *End!='/' )
+				End++;
+			const ANSICHAR EndChar = *End;
+			*End = 0;
+			struct stat St;
+			if( End!=Part && stat( Path, &St )!=0 )
+			{
+				ANSICHAR Dir[PATH_MAX];
+				appStrncpy( Dir, Path, Min<INT>( ARRAY_COUNT(Dir), Part-Path+1 ) );
+				UBOOL Found = 0;
+				if( DIR* Dirp = opendir( Part==Path ? "." : Dir ) )
+				{
+					while( struct dirent* Entry = readdir( Dirp ) )
+						if( strcasecmp( Entry->d_name, Part )==0 )
+						{
+							appMemcpy( Part, Entry->d_name, End-Part );
+							Found = 1;
+							break;
+						}
+					closedir( Dirp );
+				}
+				if( !Found )
+					return 0;
+			}
+			*End = EndChar;
+			Part = EndChar ? End+1 : End;
+		}
+		return 1;
+	}
+	// Opens a file by a path written for Windows: backslashes separate its parts, and in the editor and the
+	// commandlets (#exec lines name their files so) its case need not be the file's.
+	static FILE* OpenForReading( const TCHAR* Filename )
+	{
+		ANSICHAR Path[PATH_MAX];
+		appStrncpy( Path, TCHAR_TO_ANSI(Filename), ARRAY_COUNT(Path) );
+		for( ANSICHAR* Cur=Path; *Cur; Cur++ )
+			if( *Cur=='\\' )
+				*Cur = '/';
+		FILE* File = fopen( Path, "rb" );
+		if( !File && GIsEditor && MatchPathCase( Path ) )
+			File = fopen( Path, "rb" );
+		return File;
+	}
+#else
+	static FILE* OpenForReading( const TCHAR* Filename )
+	{
+		return fopen( TCHAR_TO_ANSI(Filename), "rb" );
+	}
+#endif
 public:
 	FArchive* CreateFileReader( const TCHAR* Filename, DWORD Flags, FOutputDevice* Error )
 	{
 		guard(FFileManagerLinux::CreateFileReader);
-		FILE* File = fopen(TCHAR_TO_ANSI(Filename), TCHAR_TO_ANSI(TEXT("rb")));
+		FILE* File = OpenForReading( Filename );
 		if( !File )
 		{
 			if( Flags & FILEREAD_NoFail )
