@@ -894,12 +894,10 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
-			if( appServerScript() && IsKeptSection(Section) )
+			if( appIsProtectedSetting( Section, Key ) )
 				continue;
 			if( Array )
 			{
-				if( appIsProtectedSetting( Section, Key, TEXT("") ) )
-					continue;
 				TMultiMap<FString,FString>* Sec = GConfig->GetSectionPrivate( Section, 1, 0, Filename );
 				check(Sec);
 				Sec->Remove( Key );
@@ -1780,7 +1778,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				while( *Str==' ' )
 					Str++;
-				if( appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), PropertyName, Str ) )
+				if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) )
 					Ar.Logf( NAME_ExecWarning, TEXT("%s can only be changed in the ini file"), PropertyName );
 				else
 					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
@@ -3962,8 +3960,8 @@ void UCommandlet::execMain( FFrame& Stack, RESULT_DECL )
 
 	P_GET_STR(Parms);
 	P_FINISH;
-	// The tools of ucc read and write files that their parameters name: not for the scripts of a game.
-	if( GIsClient && !GIsEditor )
+	// The tools of ucc read and write files that their parameters name: not for a server's script.
+	if( appServerScript() )
 	{
 		Stack.Logf( NAME_ScriptWarning, TEXT("%s runs in ucc only"), GetClass()->GetName() );
 		*(INT*)Result = 1;

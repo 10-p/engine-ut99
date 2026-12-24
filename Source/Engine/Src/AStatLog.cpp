@@ -16,20 +16,6 @@
 IMPLEMENT_CLASS(AMutator);
 #endif
 
-//
-// Start the program that works through the logs. Script names it, and a player runs the scripts of the server they
-// join: only a dedicated server, whose scripts are its owner's, starts one.
-//
-static void StartBatcher( const TCHAR* Program, const TCHAR* Parms )
-{
-	guard(StartBatcher);
-	if( GIsClient )
-		debugf( NAME_Log, TEXT("The log batcher %s is not started"), Program );
-	else
-		appCreateProc( Program, Parms );
-	unguard;
-}
-
 // Script of a remote server may neither write files nor start programs. Refusals are logged once.
 static UBOOL RefusedOnClient()
 {
@@ -50,7 +36,7 @@ void AStatLog::execExecuteLocalLogBatcher( FFrame& Stack, RESULT_DECL )
 		return;
 
 	if( Level->Game )
-		StartBatcher( *LocalBatcherURL, *Level->Game->LocalLogFileName );
+		appCreateProc( *LocalBatcherURL, *Level->Game->LocalLogFileName );
 
 	unguardexec;
 }
@@ -63,7 +49,7 @@ void AStatLog::execExecuteSilentLogBatcher( FFrame& Stack, RESULT_DECL )
 		return;
 
 	if( Level->Game )
-		StartBatcher( *LocalBatcherURL, *FString::Printf( TEXT("-b false %s"), *Level->Game->LocalLogFileName ) );
+		appCreateProc( *LocalBatcherURL, *FString::Printf( TEXT("-b false %s"), *Level->Game->LocalLogFileName ) );
 
 	unguardexec;
 }
@@ -76,7 +62,7 @@ void AStatLog::execBatchLocal( FFrame& Stack, RESULT_DECL )
 		return;
 
 	AStatLog* Default = (AStatLog*)GetClass()->GetDefaultObject();
-	StartBatcher( *Default->LocalBatcherURL, *Default->LocalLogDir );
+	appCreateProc( *Default->LocalBatcherURL, *Default->LocalLogDir );
 	unguardexec;
 }
 
@@ -88,15 +74,7 @@ void AStatLog::execBrowseRelativeLocalURL( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
-	// The pages of the statistics program, and nothing else.
-	FString Path;
-	for( const TCHAR* c=*URL; *c; c++ )
-		Path += FString::Printf( TEXT("%c"), *c=='\\' ? '/' : *c );
-	const UBOOL IsPage = Path.Right(5).Caps()==TEXT(".HTML") || Path.Right(4).Caps()==TEXT(".HTM");
-	if( IsPage && appIsGamePath(*Path) && Path.Caps().Left(19)==TEXT("../NETGAMESUSA.COM/") )
-		appLaunchURL( *(GFileManager->GetDefaultDirectory() * URL) );
-	else
-		debugf( NAME_Log, TEXT("%s is not opened"), *URL );
+	appLaunchURL( *(GFileManager->GetDefaultDirectory() * URL) );
 
 	unguardexec;
 }
@@ -108,7 +86,7 @@ void AStatLog::execExecuteWorldLogBatcher( FFrame& Stack, RESULT_DECL )
 	if( RefusedOnClient() )
 		return;
 
-	StartBatcher( *WorldBatcherURL, *WorldBatcherParams );
+	appCreateProc( *WorldBatcherURL, *WorldBatcherParams );
 
 	unguardexec;
 }
@@ -246,16 +224,6 @@ void AStatLog::execGetPlayerChecksum( FFrame& Stack, RESULT_DECL )
 }
 
 //
-// Where a log goes. On a client only the file's name counts, and the folder is Logs.
-//
-static FString LogPath( const FString& Name )
-{
-	guard(LogPath);
-	return GIsClient ? FString(TEXT("..") PATH_SEPARATOR TEXT("Logs") PATH_SEPARATOR) + appFileNameOnly(*Name) : Name;
-	unguard;
-}
-
-//
 // The files and checksums that are open. LogAr and Context are variables of the script, which can hold any number:
 // one that is not in here is none.
 //
@@ -289,7 +257,7 @@ void AStatLogFile::execOpenLog( FFrame& Stack, RESULT_DECL )
 	GFileManager->MakeDirectory( TEXT("..") PATH_SEPARATOR TEXT("Logs") );
 	PTRINT File = LogAr, Checksum = Context;
 	CloseLog( File, Checksum );
-	File = (PTRINT) GFileManager->CreateFileWriter( *LogPath(StatLogFile), FILEWRITE_EvenIfReadOnly );
+	File = (PTRINT) GFileManager->CreateFileWriter( *StatLogFile, FILEWRITE_EvenIfReadOnly );
 	if( File )
 		GOpenLogs.AddItem( File );
 	if( bWorld )
@@ -315,7 +283,7 @@ void AStatLogFile::execCloseLog( FFrame& Stack, RESULT_DECL )
 	LogAr   = File;
 	Context = Checksum;
 
-	GFileManager->Move( *LogPath(StatLogFinal), *LogPath(StatLogFile), 1, 1, 1 );
+	GFileManager->Move( *StatLogFinal, *StatLogFile, 1, 1, 1 );
 
 	unguardexec;
 }
