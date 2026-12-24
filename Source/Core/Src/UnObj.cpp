@@ -1195,7 +1195,7 @@ void UObject::InitClassDefaultObject( UClass* InClass )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
-	if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) )
+	if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) || appIsProtectedSetting(Property->GetOwnerClass()->GetPathName(),Property->GetName()) )
 		return;
 
 	// Apply to existing objects of the class, with notification.
@@ -1780,6 +1780,8 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 					Str++;
 				if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) )
 					Ar.Logf( NAME_ExecWarning, TEXT("%s can only be changed in the ini file"), PropertyName );
+				else if( appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), PropertyName ) )
+					Ar.Logf( NAME_ExecWarning, TEXT("%s cannot be changed while playing on a server, after one has sent a package, or from a key"), PropertyName );
 				else
 					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
 			}

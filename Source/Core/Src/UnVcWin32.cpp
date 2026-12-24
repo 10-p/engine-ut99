@@ -173,7 +173,7 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
-		if( appServerScript() || GInputCommands>0 )
+		if( appServerCommand() )
 		{
 			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server, after one has sent a package, or from a key.") );
 			return 1;

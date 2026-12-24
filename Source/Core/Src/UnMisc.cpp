@@ -1523,13 +1523,19 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 //
 CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key )
 {
-	return
-		appServerScript()
-	&&	(	appStricmp( Section, TEXT("Core.System") )==0
-		||	appStricmp( Section, TEXT("Engine.StatLog") )==0
-		||	appStrnicmp( Key, TEXT("LocalBatcher"), 12 )==0
-		||	appStrnicmp( Key, TEXT("WorldBatcher"), 12 )==0
-		||	appStricmp( Key, TEXT("CdPath") )==0 );
+	guard(appIsProtectedSetting);
+	static const TCHAR* const Sections[] = { TEXT("Core.System"), TEXT("Engine.StatLog"), TEXT("UWeb."), TEXT("UTServerAdmin.") };
+	static const TCHAR* const Keys    [] = { TEXT("LocalBatcher"), TEXT("WorldBatcher"), TEXT("CdPath"), TEXT("AdminPassword"), TEXT("ServerActors"), TEXT("ServerPackages"), TEXT("ProxyServer") };
+	if( !appServerCommand() )
+		return 0;
+	for( INT i=0; i<ARRAY_COUNT(Sections); i++ )
+		if( appStrnicmp( Section, Sections[i], appStrlen(Sections[i]) )==0 )
+			return 1;
+	for( INT i=0; i<ARRAY_COUNT(Keys); i++ )
+		if( appStrnicmp( Key, Keys[i], appStrlen(Keys[i]) )==0 )
+			return 1;
+	return 0;
+	unguard;
 }
 
 //

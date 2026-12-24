@@ -203,6 +203,14 @@ CORE_API UBOOL appServerScript()
 }
 
 //
+// Whether the rules for playing on a server hold for the command that runs now. They hold for a key's or an alias's too.
+//
+CORE_API UBOOL appServerCommand()
+{
+	return appServerScript() || GInputCommands>0;
+}
+
+//
 // Whether a package file about to be opened came from a server. A download keeps one of these two file types, by
 // whatever path or setting it is reached.
 //
