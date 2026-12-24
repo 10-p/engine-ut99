@@ -149,7 +149,9 @@ system and the network transport at run time.
   first manager whose class loads and falls back to the next when one fails. `IpDrv.HTTPDownload` fetches
   `RedirectToURL` plus the file name (and `.uz`), natively over its own socket and on the web through ProxyNetDrv.
   `CANCEL` (F10) during a download first skips the file if the package is optional. A finished file goes to
-  `Cache/<GUID>.uxx` with a `cache.ini` entry and logs `Received '<package>'`.
+  `Cache/<GUID>.uxx` with a `cache.ini` entry and logs `Received '<package>'`. A download ends with an error above the
+  size the server listed (a packed file: a quarter and 64 KB more) or 1 GB, and when a web server sends more than 64 KB
+  or 256 lines before the file; a damaged `.uz` file ends it too, and the next manager is tried.
 - **Joining.** Each package the server lists is looked up by its GUID: a local file of the announced size counts as
   found, one of another size is checked by its GUID (on the web from the page's manifest), and a package already
   loaded in another version refuses the join ("Package '<name>' is already loaded. Please restart the game and join
