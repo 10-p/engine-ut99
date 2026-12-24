@@ -301,6 +301,11 @@ void UModel::Serialize( FArchive& Ar )
 			FZoneProperties Extra;
 			Ar << (i<FBspNode::MAX_ZONES ? Zones[i] : Extra);
 		}
+		if( Ar.IsLoading() && (NumZones<0 || NumZones>FBspNode::MAX_ZONES) )
+		{
+			debugf( NAME_Warning, TEXT("%s has %i zones, the limit is %i"), GetFullName(), NumZones, (INT)FBspNode::MAX_ZONES );
+			NumZones = Clamp<INT>( NumZones, 0, FBspNode::MAX_ZONES );
+		}
 	}
 	Ar << Polys;
 	if( _Vectors )
