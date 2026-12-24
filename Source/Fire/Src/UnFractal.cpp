@@ -2593,7 +2593,7 @@ void UWetTexture::ApplyWetTexture()
 	// Any source texture selected yet ?
     if( SourceTexture == NULL ) return;
 
-	// A script can have put in another source since it was loaded.
+	// The source has this texture's size.
 	if( !LocalSourceBitmap && (SourceTexture->USize!=USize || SourceTexture->VSize!=VSize || !SourceTexture->HasTexels()) ) return;
 
     BYTE* BitMapAddr     = &Mips(0).DataArray(0);     // pointer
@@ -3976,7 +3976,7 @@ void UFractalTexture::PostLoad()
 {
 	Super::PostLoad();
 
-	// A place is a byte in each direction.
+	// Sides from 8 to 256.
 	CheckDrawn( 8, 256 );
 
 	UMask = USize - 1;
@@ -4140,7 +4140,7 @@ void UFireTexture::PostLoad()
 		//Sparks.Debug(); 
 	}
 
-	// The number of sparks and their places come from a file.
+	// Sparks lie within the picture.
 	ActiveSparkNum = Clamp<INT>( ActiveSparkNum, 0, Sparks.Num() );
 	for( INT i=0; i<Sparks.Num(); i++ )
 	{
@@ -4337,7 +4337,7 @@ void UWaterTexture::PostLoad()
 			SourceFields[i] = 128;
 	}
 
-	// The number of drops and their places come from a file. The water has half the size of the picture.
+	// Drops lie within the water, which has half the size of the picture.
 	NumDrops = Clamp<INT>( NumDrops, 0, MaxDrops );
 	for( INT i=0; i<MaxDrops; i++ )
 	{

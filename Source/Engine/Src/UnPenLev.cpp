@@ -128,11 +128,11 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 	}
 	else if( Success )
 	{
-		// The list of packages is complete, and downloads rely on it as it is.
+		// The list of packages is complete.
 	}
 	else if( ParseCommand( &Text, TEXT("USES") ) )
 	{
-		// Dependency information. The list is fixed once the server has welcomed us: a download points into it.
+		// Dependency information, up to the server's welcome.
 		if( Success )
 			return;
 		FPackageInfo& Info = *new(Connection->PackageMap->List)FPackageInfo(NULL);

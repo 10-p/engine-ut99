@@ -60,8 +60,7 @@ public:
 	{
 		return INDEX_NONE;
 	}
-	// The number of elements that the data says follow. More than the rest of the archive holds, at a byte each, or than fit
-	// into memory at ElementSize each, is damage: none are read then.
+	// The number of elements of ElementSize bytes to load: Count, or 0 with the error set.
 	INT CheckedCount( SQWORD Count, INT ElementSize );
 	virtual UBOOL AtEnd()
 	{
@@ -91,8 +90,7 @@ public:
 		ArIsError = 1;
 	}
 
-	// The element count an array or a string being loaded may have. An element takes a byte or more, so a count over
-	// the bytes left in the file, over MAX_NET_COUNT from the network, or over Max is bad data and reads as none.
+	// The element count of an array or a string being loaded: Count, or 0 with the error set.
 	enum {MAX_NET_COUNT=10000};
 	INT ValidCount( INT Count, INT Max=0x7fffffff )
 	{

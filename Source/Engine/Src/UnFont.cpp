@@ -25,7 +25,7 @@ void UFont::Serialize( FArchive& Ar )
 	Ar << Pages << CharactersPerPage;
 	if( CharactersPerPage<=0 || (CharactersPerPage&(CharactersPerPage-1)) )
 	{
-		// Characters are divided by it.
+		// Settle the number of characters on a page.
 		debugf( NAME_Warning, TEXT("%s has %i characters on a page"), GetFullName(), CharactersPerPage );
 		CharactersPerPage = NUM_FONT_CHARS;
 	}

@@ -10,7 +10,7 @@ Revision history:
 	Coder/decoder base class.
 -----------------------------------------------------------------------------*/
 
-// Decode returns 0 for data that is damaged. It comes from downloads, so nothing in it can be relied on.
+// Decode returns whether it could decode the data.
 class FCodec
 {
 public:
@@ -221,7 +221,7 @@ private:
 				Writer << B;
 			}
 		}
-		// A table for bytes is never deeper than the number of bytes there are.
+		// Reads a table and the ones below it.
 		UBOOL ReadTable( FBitReader& Reader, INT Depth=0 )
 		{
 			if( Depth>255 || Reader.AtEnd() )

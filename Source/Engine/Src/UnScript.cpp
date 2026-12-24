@@ -1583,7 +1583,7 @@ static inline void InternalProcessRemoteFunction
 		Ch->ReplicateActor();
 	}
 
-	// A temporary actor's channel opens and closes in one bunch, and nothing more can be sent on it.
+	// A temporary actor's channel opens and closes in one bunch.
 	if( Ch->Closing )
 	{
 		debugf( NAME_DevNet, TEXT("%s of %s dropped: its channel is closing"), Function->GetName(), Actor->GetFullName() );

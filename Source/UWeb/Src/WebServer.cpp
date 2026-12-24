@@ -26,7 +26,7 @@ void UWebRequest::execDecodeBase64( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(Encoded);
 	P_FINISH;
 
-	// The text is what a visitor sent: of any length, and not always a multiple of four.
+	// Room for the decoded text.
 	TArray<TCHAR> Buffer;
 	Buffer.AddZeroed( Encoded.Len() + 4 );
 	TCHAR *Decoded = &Buffer(0);

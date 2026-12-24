@@ -63,7 +63,7 @@ FName::FName( const TCHAR* Name, EFindName FindType )
 		return;
 	}
 
-	// What does not fit in a name is left off.
+	// A name has 63 characters at most.
 	TCHAR Short[NAME_SIZE];
 	if( appStrlen(Name)>=NAME_SIZE )
 	{
@@ -246,7 +246,6 @@ CORE_API FArchive& operator<<( FArchive& Ar, FNameEntry& E )
 		Ar << Str;
 		if( Str.Len() > NAME_SIZE-1 )
 		{
-			// The length comes from the file.
 			debugf( NAME_Warning, TEXT("A name with %i characters was cut: %s"), Str.Len(), *Str.Left(NAME_SIZE-1) );
 			Str = Str.Left( NAME_SIZE-1 );
 		}

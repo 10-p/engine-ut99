@@ -1143,7 +1143,7 @@ inline INT URender::AMD3DClipBspSurf( INT iNode, FTransform**& Result )
 
 static inline INT Clip( FTransform** Dest, FTransform** Src, INT SrcNum )
 {
-	// A convex polygon gets one point more. Of one that is not, no more is made than there is room for.
+	// Clipping adds a point to a convex polygon.
 	INT DestNum=0;
 	for( INT i=0,j=SrcNum-1; i<SrcNum && DestNum<=FBspNode::MAX_FINAL_VERTICES-2; j=i++ )
 	{

@@ -546,7 +546,7 @@ void URender::DrawMesh
 		guardSlow(Lock);
 		check(Mesh->Textures.Num()<=ARRAY_COUNT(TextureInfo));
 		for( INT i=Mesh->Textures.Num(); i<ARRAY_COUNT(Textures); i++ )
-			Textures[i] = NULL;	// A triangle can ask for one that the mesh does not have.
+			Textures[i] = NULL;
 		for( INT i=0; i<Mesh->Textures.Num(); i++ )
 		{
 			Textures[i] = Mesh->GetTexture( i, Owner );

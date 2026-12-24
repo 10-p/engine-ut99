@@ -78,7 +78,7 @@ public:
 		FString Text;
 		for( TIterator It(*this); It; ++It )
 		{
-			// A section named over two lines would be read back as another one.
+			// A section's name is one line.
 			if( It.Key().InStr(TEXT("\n"))!=INDEX_NONE || It.Key().InStr(TEXT("\r"))!=INDEX_NONE )
 				continue;
 			Text += TEXT("[");

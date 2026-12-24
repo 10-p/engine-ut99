@@ -418,7 +418,7 @@ void ULevel::CleanupDestroyed( UBOOL bForce )
 	if( GIsEditor )
 		return;
 
-	// Script can come here in the middle of a tick, by saving the game. What it spawned waits to be ticked.
+	// Inside of a tick, what was spawned waits to be ticked.
 	guard(ForgetSpawned);
 	if( InTick )
 	{
@@ -535,8 +535,7 @@ APlayerPawn* ULevel::SpawnPlayActor( UPlayer* Player, ENetRole RemoteRole, const
 		PlayerClass = StaticLoadClass( APlayerPawn::StaticClass(), NULL, TEXT("ini:URL.Class"), NULL, LOAD_NoWarn, PackageMap );
 	if( !PlayerClass )
 	{
-		// The ini can name a class that is gone or that is none for a player: the one that it was shipped with, or the
-		// game's own.
+		// The class of DefUser.ini, then the game's own.
 		FString Shipped;
 		if( GConfig->GetString( TEXT("DefaultPlayer"), TEXT("Class"), Shipped, TEXT("DefUser.ini") ) )
 			PlayerClass = StaticLoadClass( APlayerPawn::StaticClass(), NULL, *Shipped, NULL, LOAD_NoWarn, PackageMap );

@@ -351,7 +351,7 @@ int FPoly::SplitWithPlaneFast
 			PrevStatus        = VertStatus         [NumVertices-1];
 			StatusPtr         = &VertStatus        [0];
 
-			// A plane crosses a convex polygon twice; of any other, each side gets as much as it has room for.
+			// A plane crosses a convex polygon twice.
 			int N1=0, N2=0;
 			for( INT i=0; i<NumVertices && N1<=MAX_VERTICES-2 && N2<=MAX_VERTICES-2; i++ )
 			{

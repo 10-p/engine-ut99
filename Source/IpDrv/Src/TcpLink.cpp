@@ -649,7 +649,7 @@ void ATcpLink::execSendBinary( FFrame& Stack, RESULT_DECL )
 
 	if ( GInitialized && HasSocket() )
 	{
-		// The script's array has this many bytes.
+		// B has 255 bytes.
 		Count     = Clamp( Count, 0, 255 );
 		INT Index = SendFIFO.Add( Count );
 		for(INT i=0; i < Count; i++)

@@ -287,7 +287,7 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 			}
 			*FileAr << PacketBytes;
 
-			// Read data from file. No packet is larger than Data.
+			// Read data from file.
 			if( PacketBytes<=sizeof(Data) )
 				FileAr->Serialize( Data, PacketBytes );
 			if( PacketBytes>sizeof(Data) || FileAr->IsError() )

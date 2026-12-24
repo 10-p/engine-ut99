@@ -189,13 +189,11 @@ UBOOL GExitPurge=0;
 	Script of a remote server.
 -----------------------------------------------------------------------------*/
 
-// Whether this run has opened a package a server sent. Stays on until the program exits: an object of the package may
-// outlive the visit.
+// Whether this run has opened a package a server sent. Stays on until the program exits.
 static UBOOL GServerPackageOpened=0;
 
 //
-// Whether script of a remote server may be running on this client. Such script writes no file at a place it chooses
-// and starts no program.
+// Whether script of a remote server may be running on this client.
 //
 CORE_API UBOOL appServerScript()
 {

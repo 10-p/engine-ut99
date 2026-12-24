@@ -117,7 +117,7 @@ public:
 		*Error = 0;
 		if( appStrlen(InHostName) >= ARRAY_COUNT(HostName) )
 		{
-			// Longer than a host name can be: failed, without asking the resolver.
+			// Too long for a host name.
 			appSprintf( Error, TEXT("Can't find host %s"), HostName );
 			ThreadId = 0;
 			return;

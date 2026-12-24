@@ -1020,7 +1020,7 @@ inline FLOAT FLightManager::Volumetric( FLightInfo* Info, FVector &Vertex )
 		F =  Info->VolBrightness *( (c2*(I - c2*c2 ) ) - ( c1*(I - c1*c1 ) ) );
 	}
 
-	if( !(F > 0.f) ) return 0.f; // Nor is there fog where the numbers make no sense.
+	if( !(F > 0.f) ) return 0.f; // Also for NaN.
 	return MinPositiveFloat( F, 1.f );       	
 }
 

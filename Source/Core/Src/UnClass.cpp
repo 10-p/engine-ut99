@@ -237,7 +237,7 @@ void UField::PostLoad()
 	unguard;
 }
 //
-// Clears a parent that a loaded field cannot have: one of another kind, or one that has the field among its own parents.
+// Settle a loaded field's parent.
 //
 void UField::CheckSuper( UField*& Super )
 {
@@ -261,7 +261,7 @@ void UField::Serialize( FArchive& Ar )
 	UField* Parent = SuperField;
 	Ar << SuperField << Next;
 	if( Ar.IsLoading() && !Ar.IsTrans() && SuperField!=Parent && IsA(UStruct::StaticClass()) )
-		appErrorf( TEXT("%s is damaged: it has two parents"), GetFullName() );	// C++ is bound to the one that the file's table names.
+		appErrorf( TEXT("%s is damaged: it has two parents"), GetFullName() );	// The parent is the one of the file's table.
 	if( Ar.IsLoading() )
 	{
 		HashNext = NULL;
@@ -719,8 +719,7 @@ void UStruct::Destroy()
 	unguard;
 }
 //
-// The code that is being loaded. It runs from statement to statement: a jump leads to the start of one, and the last one is
-// an end. So nothing runs that was not looked at when it was loaded.
+// The code that is being loaded, as statements up to its end.
 //
 struct FLoadedCode
 {
@@ -729,10 +728,10 @@ struct FLoadedCode
 		INT Place, Token;
 	};
 	TArray<BYTE>    Starts;	// Per place, whether a statement starts there.
-	TArray<FTarget> Targets;// What the code jumps to, and what has to be there, EX_Max for anything.
+	TArray<FTarget> Targets;// What the code jumps to, and its token, EX_Max for any.
 	INT          Level;		// How many expressions are inside of each other here.
 	UBOOL        IsParm;	// Whether the next one is a parameter.
-	INT          Faults;	// Wrong lengths of what can be skipped, and bools that are none.
+	INT          Faults;	// What does not fit together.
 	FLoadedCode* Outer;		// An object that code names can load other code in between.
 	static FLoadedCode* Current;
 	FLoadedCode( INT Size )
@@ -811,7 +810,7 @@ void UStruct::Serialize( FArchive& Ar )
 			}
 		}
 		for( INT i=iLast+1; i<ScriptSize; i++ )
-			Code.Starts(i) = 0;	// Behind the end there is nothing to run.
+			Code.Starts(i) = 0;	// Statements end with the last one.
 		if( !Code.IsWhole(Script) )
 			appErrorf( TEXT("%s is damaged: its code leads into the middle of a statement"), GetFullName() );
 	}
@@ -952,7 +951,7 @@ void UState::Serialize( FArchive& Ar )
 	if( Ar.IsLoading() && GetClass()==UState::StaticClass() && Script.Num() && GLastStatement!=EX_Stop )
 		appErrorf( TEXT("%s is damaged: its code does not end"), GetFullName() );
 
-	// The labels are looked for up to one without a name, and lead into the code. A table that does not is not used.
+	// Labels lead into the code; their table ends with one without a name.
 	if( Ar.IsLoading() )
 	{
 		FLabelEntry Entry( NAME_Class, 0 );
@@ -1359,7 +1358,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 	EExprToken Expr=(EExprToken)0;
 	guard(SerializeExpr);
 
-	// An expression inside of an expression takes a piece of the stack; no compiler makes that many.
+	// How deep expressions are inside of each other.
 	enum {MAX_DEPTH=1024};
 	static INT Depth=0;
 	FLoadedCode* Loaded = Ar.IsLoading() ? FLoadedCode::Current : NULL;
@@ -1375,7 +1374,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 	if( Depth>MAX_DEPTH )
 		appErrorf( TEXT("%s is damaged: its code has expressions inside of expressions without end"), GetFullName() );
 
-	// The size of the code comes from the file. What follows it cannot be read if an instruction does not fit in, so this has to end here.
+	// Room for n more bytes of code.
 	#define XFER_ROOM(n) {if( iCode<0 || (INT)(n)>Script.Num()-iCode ) appErrorf( TEXT("%s is damaged: its code ends in the middle of an instruction"), GetFullName() );}
 	#ifdef PLATFORM_DREAMCAST
 	#define XFER(T) {XFER_ROOM(sizeof(T)); XferAligned(Ar, (T*)&Script(iCode)); iCode += sizeof(T);}
@@ -1386,7 +1385,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 	// pointer width. The archive is handed the object itself -- loading resolves it from the
 	// package, saving writes the package's own reference, garbage collection marks it, and a reference-
 	// replacing archive may hand back another -- and the slot is rewritten from whatever comes back.
-	// C++ takes the object for one of a kind that the instruction says; another one is damage.
+	// An object of the kind that the instruction takes.
 	#define XFER_OBJ(TKind) \
 	{ \
 		XFER_ROOM(sizeof(INT)); \
@@ -1496,7 +1495,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 			const EExprToken Variable  = SerializeExpr( iCode, Ar ); // Variable expr.
 			if( FLoadedCode::Current && Ar.IsLoading() )
 			{
-				// It is run with the property that this variable names, whose bit it takes.
+				// The bool's property, which has the bit.
 				UObject* Property = NULL;
 				if( Variable==EX_LocalVariable || Variable==EX_InstanceVariable || Variable==EX_DefaultVariable || Variable==EX_StructMember )
 				{
@@ -1800,7 +1799,7 @@ void UFunction::Serialize( FArchive& Ar )
 				ReturnValueOffset = Property->Offset;
 		}
 
-		// A result that nobody wants, and the parameters of a native function that is called over the network, have this much room.
+		// Room for a result, and for the parameters of a native function called over the network.
 		if( (ReturnValueOffset!=MAXWORD && ParmsSize-ReturnValueOffset>MAX_SCRIPT_BUFFER) || ((FunctionFlags & FUNC_Net) && (FunctionFlags & FUNC_Native) && ParmsSize>MAX_SCRIPT_BUFFER) )
 			appErrorf( TEXT("%s is damaged: its result or its parameters take %i bytes"), GetFullName(), ParmsSize );
 	}
