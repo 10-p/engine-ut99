@@ -511,10 +511,6 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 				{
 					// Channel refused, so close it, flush it, and delete it.
 					guard(NotifyAcceptingRefused);
-
-					// A refused bunch counts as received.
-					if( Bunch.bReliable )
-						InReliable[Bunch.ChIndex] = Bunch.ChSequence;
 					FOutBunch CloseBunch( Channel, 1 );
 					check(!CloseBunch.IsError());
 					check(CloseBunch.bClose);
