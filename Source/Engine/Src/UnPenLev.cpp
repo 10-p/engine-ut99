@@ -9,6 +9,22 @@
 #include "EnginePrivate.h"
 #include "UnNet.h"
 
+//
+// Whether this machine has a package file with the server's GUID. On the web, opening a file fetches it, so there one of
+// the size the server announced is taken as it is; elsewhere two versions of the same size are told apart.
+//
+static UBOOL HasPackageFile( FPackageInfo& Info )
+{
+	guard(HasPackageFile);
+	TCHAR Filename[256];
+#ifdef __EMSCRIPTEN__
+	return appFindPackageFile( Info.Parent->GetName(), &Info.Guid, Filename, Info.FileSize );
+#else
+	return appFindPackageFile( Info.Parent->GetName(), &Info.Guid, Filename );
+#endif
+	unguard;
+}
+
 /*-----------------------------------------------------------------------------
 	UPendingLevel implementation.
 -----------------------------------------------------------------------------*/
@@ -246,8 +262,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 			FGuid LoadedGuid;
 			if( UObject::GetLoadedPackageGuid( Info.Parent, LoadedGuid ) && LoadedGuid==Info.Guid )
 				continue;
-			// Given the size the server announced, a file of that size matches without being opened.
-			if( !appFindPackageFile( Info.Parent->GetName(), &Info.Guid, Filename, Info.FileSize ) )
+			if( !HasPackageFile( Info ) )
 			{
 				appSprintf( Filename, TEXT("%s%s"), Info.Parent->GetName(), DLLEXT );
 				if( GFileManager->FileSize(Filename) <= 0 )
