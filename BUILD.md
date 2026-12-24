@@ -152,8 +152,9 @@ system and the network transport at run time.
 - **Script on a client.** On a remote server, and until the game exits once a package came from one, script has no
   `RELAUNCH`, commandlets, stat logs and UWeb pages, saves settings to plain ini names in `System`, and gives `DEMOREC` a
   file name without a folder. A server, a local game and installed packages are not limited (`appServerScript()`).
-- **`set` and `RELAUNCH`.** `[Core.System]` and `[Engine.StatLog]` are edited in the ini, not with `set`. `RELAUNCH` is
-  typed or called by script, not bound to a key.
+- **`set`, `RELAUNCH` and `start`.** `[Core.System]` and `[Engine.StatLog]` are edited in the ini, not with `set`.
+  `RELAUNCH` is typed or called by script, not bound to a key, and takes `LOG=`, `INI=` and `USERINI=` with a plain `.log`
+  or `.ini` name, no `-ini:` and no `-ALLADMIN`. `start` and `open` take web addresses with `http` and `https`.
 - **New connections.** `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute`: how many one address may open on a server in a minute
   (0 or no key is 60, a negative value no limit).
 - **A player's calls.** `ServerReStartGame` works once the match has ended, `ShowPath` once a second.

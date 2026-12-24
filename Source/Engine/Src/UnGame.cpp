@@ -667,7 +667,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// External URL.
 		guard(ExternalURL);
-		if( !appServerScript() || appIsBrowserURL( *URL.String() ) )
+		if( appIsBrowserURL( *URL.String() ) )
 			appLaunchURL( *URL.String(), TEXT(""), &Error );
 		else
 		{
