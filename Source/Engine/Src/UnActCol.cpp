@@ -266,7 +266,8 @@ void FCollisionHash::RemoveActor( AActor* Actor )
 		bAdjustedLocation = 1;
 	}
 #else
-	if( Actor->Location!=Actor->ColLocation )
+	// Compared by bits, for NaN.
+	if( appMemcmp( &Actor->Location, &Actor->ColLocation, sizeof(FVector) )!=0 )
 		appErrorf( TEXT("%s moved without proper hashing"), Actor->GetFullName() );
 #endif
 

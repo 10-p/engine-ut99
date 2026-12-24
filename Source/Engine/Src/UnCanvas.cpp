@@ -559,6 +559,12 @@ void UCanvas::execDrawActor( FFrame& Stack, RESULT_DECL )
 	P_GET_UBOOL(WireFrame);
 	P_GET_UBOOL_OPTX(ClearZ, 0);
 	P_FINISH;
+	if( !Actor )
+	{
+		if( ClearZ && Frame )
+			Viewport->RenDev->ClearZ( Frame );
+		return;
+	}
 
 	INT OldRendMap;
 	OldRendMap = Viewport->Actor->RendMap;
@@ -642,6 +648,8 @@ void UCanvas::execDrawClippedActor( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(YB);
 	P_GET_UBOOL_OPTX(ClearZ, 0);
 	P_FINISH;
+	if( !Actor )
+		return;
 	
 	INT OldX, OldY, OldXB, OldYB;
 	INT OldRendMap;
