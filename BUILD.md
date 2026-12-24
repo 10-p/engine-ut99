@@ -151,10 +151,8 @@ system and the network transport at run time.
   renderer that script asks for while a frame is drawn waits for the next tick; `GetCurrentRes` already gives that size.
 - **Script on a client.** On a remote server, and until the game exits once a package came from one, script has no
   `RELAUNCH`, commandlets, stat logs and UWeb pages, saves settings to plain ini names in `System`, and gives `DEMOREC` a
-  file name without a folder. The settings of a server of one's own (`AdminPassword`, `ServerActors`, `ServerPackages`,
-  UWeb's) and the download proxy are not saved then. A server, a local game and installed packages are not limited
-  (`appServerScript()`).
-- **`set`, `RELAUNCH` and `start`.** `[Core.System]` and `[Engine.StatLog]` are edited in the ini, not with `set`.
+  file name without a folder. A server, a local game and installed packages are not limited (`appServerScript()`).
+- **`set`, `RELAUNCH` and `start`.** Bound to a key, `set` leaves `[Core.System]` and `[Engine.StatLog]` alone.
   `RELAUNCH` is typed or called by script, not bound to a key, and takes `LOG=`, `INI=` and `USERINI=` with a plain `.log`
   or `.ini` name, no `-ini:` and no `-ALLADMIN`. `start` and `open` take web addresses with `http` and `https`. Bound to a
   key, `EXEC`, `DEMOREC` and `DEMOPLAY` take files in the game's folder.

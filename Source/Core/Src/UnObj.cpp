@@ -872,11 +872,6 @@ void UObject::LoadLocalized( UBOOL Propagate, UClass* Class )
 //warning: Must be safe on class-default metaobjects.
 //!!may benefit from hierarchical propagation, deleting keys that match superclass...not sure what's best yet.
 //
-// The settings of the game's folders and of the programs for the logs: SET leaves them to the ini.
-static UBOOL IsKeptSection( const TCHAR* Section )
-{
-	return !appStricmp(Section,TEXT("Core.System")) || !appStricmp(Section,TEXT("Engine.StatLog"));
-}
 void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 {
 	guard(UObject::SaveConfig);
@@ -1194,7 +1189,7 @@ void UObject::InitClassDefaultObject( UClass* InClass )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
-	if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) || appIsProtectedSetting(Property->GetOwnerClass()->GetPathName(),Property->GetName()) )
+	if( appIsProtectedSetting(Property->GetOwnerClass()->GetPathName(),Property->GetName()) )
 		return;
 
 	// Apply to existing objects of the class, with notification.
@@ -1790,9 +1785,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				while( *Str==' ' )
 					Str++;
-				if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) )
-					Ar.Logf( NAME_ExecWarning, TEXT("%s can only be changed in the ini file"), PropertyName );
-				else if( appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), PropertyName ) )
+				if( appServerCommand() && appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), PropertyName ) )
 					Ar.Logf( NAME_ExecWarning, TEXT("%s cannot be changed while playing on a server, after one has sent a package, or from a key"), PropertyName );
 				else
 					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
