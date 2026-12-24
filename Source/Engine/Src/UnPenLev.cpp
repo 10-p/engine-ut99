@@ -144,7 +144,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 		Parse( Text, TEXT("PKG="), PackageName, ARRAY_COUNT(PackageName) );
 		// A v436 server also sends the package's bare file name.
 		Parse( Text, TEXT("FNAME="), Info.URL );
-		Info.Parent = CreatePackage(NULL,PackageName);
+		Info.Parent = CreatePackage( NULL, appFileNameOnly(PackageName) );	// a name, not a path
 	}
 	else if( ParseCommand( &Text, TEXT("DLMGR") ) )
 	{
@@ -212,6 +212,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 
 		// Parse welcome message.
 		Parse( Text, TEXT("LEVEL="), URL.Map );
+		URL.Map = FString( appFileNameOnly( *URL.Map ) );	// of a package
 		ParseUBOOL( Text, TEXT("LONE="), LonePlayer );
 		Parse( Text, TEXT("CHALLENGE="), Connection->Challenge );
 

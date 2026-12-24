@@ -3655,7 +3655,7 @@ void UObject::execSetPropertyText( FFrame& Stack, RESULT_DECL )
 	(	(Property)
 	&&	(Property->GetFlags() & RF_Public)
 	&&	!(Property->PropertyFlags & CPF_Const)
-	&&	!appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), *PropName, *PropValue ) )
+	&&	!appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), *PropName ) )
 		Property->ImportText( *PropValue, (BYTE*)this + Property->Offset, PPF_Localized );
 
 	unguardexecSlow;

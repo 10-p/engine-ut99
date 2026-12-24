@@ -1440,11 +1440,15 @@ CORE_API const TCHAR* Localize( const TCHAR* Section, const TCHAR* Key, const TC
 		appStrcpy( Result, Key );
 		return Result;
 	}
-	// The package and the language are names, not paths.
-	Package = appFileNameOnly( Package );
+	LangExt = LangExt ? LangExt : UObject::GetLanguage();
+	if( appServerScript() )
+	{
+		// The package and the language are names, not paths.
+		Package = appFileNameOnly( Package );
+		LangExt = appFileNameOnly( LangExt );
+	}
 	const TCHAR* Stem = Package;
 	UBOOL LookedOutside = 0;
-	LangExt = appFileNameOnly( LangExt ? LangExt : UObject::GetLanguage() );
 TryAgain:
 	if( !GConfig->GetString( Section, Key, Result, 1024, *(FString(Stem) + TEXT(".") + LangExt) ) )
 	{
@@ -1519,22 +1523,17 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 -----------------------------------------------------------------------------*/
 
 //
-// The folders of the game come from the ini file alone: these settings stay as they are while the game runs. Mods such
-// as OldSkool move the saved games to another folder of the game, and may. The programs that a server starts for its
-// logs are its owner's choice: no script changes them on a player's computer, where that server may start later.
+// Whether a server's script leaves a setting as it is: the folders of the game, and the programs that a server of the player's
+// own would start for its logs.
 //
-CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value )
+CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key )
 {
-	if( !GIsRunning || GIsEditor )
-		return 0;
-	if( GIsClient && (appStrnicmp( Key, TEXT("LocalBatcher"), 12 )==0 || appStrnicmp( Key, TEXT("WorldBatcher"), 12 )==0) )
-		return 1;
 	return
-		appStricmp( Section, TEXT("Core.System") )==0
-	&&	(	(appStrnicmp( Key, TEXT("SavePath"), 8 )==0 && (!appIsGamePath(Value) || appStrlen(Value)>200))
-		||	appStrnicmp( Key, TEXT("CachePath"), 9 )==0
-		||	appStrnicmp( Key, TEXT("CacheExt"),  8 )==0
-		||	appStrnicmp( Key, TEXT("Paths"),     5 )==0 );
+		appServerScript()
+	&&	(	appStricmp( Section, TEXT("Core.System") )==0
+		||	appStricmp( Section, TEXT("Engine.StatLog") )==0
+		||	appStrnicmp( Key, TEXT("LocalBatcher"), 12 )==0
+		||	appStrnicmp( Key, TEXT("WorldBatcher"), 12 )==0 );
 }
 
 //
@@ -1549,11 +1548,13 @@ CORE_API const TCHAR* appFileNameOnly( const TCHAR* Path )
 }
 
 //
-// The ini file for the name of a class's config or of an object: always one in the System folder.
+// The ini file for the name of a class's config or of an object. A server's script has them in the System folder only.
 //
 CORE_API FString appConfigFileName( const TCHAR* Name )
 {
 	guard(appConfigFileName);
+	if( !appServerScript() )
+		return Name;
 	FString File = appFileNameOnly( Name );
 	if( File.InStr(TEXT("."))!=INDEX_NONE && File.Right(4)!=TEXT(".ini") )
 		File += TEXT(".ini");
@@ -1588,62 +1589,6 @@ CORE_API UBOOL appIsGamePath( const TCHAR* Path )
 			return 1;
 		Path += Len+1;
 	}
-	unguard;
-}
-
-//
-// The command line for a new start of the game. Of the options that name files, a log and an ini in the System folder
-// are kept. The options are looked for anywhere in a part, as Parse does.
-//
-CORE_API FString appRelaunchParms( const TCHAR* Parms )
-{
-	guard(appRelaunchParms);
-	FString Result;
-	while( *Parms )
-	{
-		// The next part. Quotes keep spaces together.
-		FString Part, Text;
-		UBOOL   Quoted = 0;
-		while( *Parms==' ' )
-			Parms++;
-		for( ; *Parms && (Quoted || *Parms!=' '); Parms++ )
-		{
-			TCHAR Char[2] = { (TCHARU)*Parms<' ' ? (TCHAR)' ' : *Parms, 0 };
-			Part += Char;
-			if( *Parms=='"' )
-				Quoted = !Quoted;
-			else
-				Text += Char;
-		}
-
-		static const TCHAR* Options[] = { TEXT("LOG="),  TEXT("INI="),  TEXT("USERINI="), TEXT("ABSLOG="), TEXT("READINI="), TEXT("EXEC="), TEXT("CDPATH="), TEXT("INPUTTEST=") };
-		static const TCHAR* Exts   [] = { TEXT(".log"), TEXT(".ini"), TEXT(".ini"),     NULL,            NULL,             NULL,          NULL,            NULL               };
-		UBOOL Allowed = Part.Len()!=0;
-		for( INT i=0; i<ARRAY_COUNT(Options) && Allowed; i++ )
-		{
-			// With its quotes and without: which of them the new process sees depends on the system.
-			for( INT Raw=0; Raw<2; Raw++ )
-			{
-				for( const TCHAR* Found=appStrfind(Raw ? *Part : *Text,Options[i]); Found && Allowed; Found=appStrfind(Found+1,Options[i]) )
-				{
-					// Quotes around the value, or around the whole part.
-					FString Value = Found + appStrlen(Options[i]);
-					if( Raw && Value.Len()>1 && Value.Left(1)==TEXT("\"") && Value.Right(1)==TEXT("\"") )
-						Value = Value.Mid( 1, Value.Len()-2 );
-					else if( Raw && Part.Left(1)==TEXT("\"") && Value.Right(1)==TEXT("\"") )
-						Value = Value.Left( Value.Len()-1 );
-					Allowed = Exts[i] && Value.Right(4)==Exts[i];
-					for( const TCHAR* c=*Value; *c && Allowed; c++ )
-						Allowed = appIsAlnum(*c) || *c=='_' || *c=='-' || *c=='.';
-				}
-			}
-		}
-		if( Allowed )
-			Result += (Result.Len() ? FString(TEXT(" ")) : FString()) + Part;
-		else if( Part.Len() )
-			debugf( NAME_Warning, TEXT("Relaunch: %s is not allowed"), *Part );
-	}
-	return Result;
 	unguard;
 }
 
@@ -1939,8 +1884,8 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out, INT Ex
 	if( appStrlen(In)>=ARRAY_COUNT(Temp) )
 		return 0;
 
-	// Only from this computer while the game runs.
-	if( GIsRunning && !GIsEditor && (In[0]=='/' || In[0]=='\\') && (In[1]=='/' || In[1]=='\\') )
+	// A server's script gets packages from this computer only.
+	if( appServerScript() && (In[0]=='/' || In[0]=='\\') && (In[1]=='/' || In[1]=='\\') )
 		return 0;
 
 	// Don't return it if it's a library.

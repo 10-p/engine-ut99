@@ -173,8 +173,6 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server, after one has sent a package, or from a key.") );
 			return 1;
 		}
-		const FString Parms = appRelaunchParms( Cmd );
-		Cmd = *Parms;
 		debugf( TEXT("Relaunch: %s"), Cmd );
 		GConfig->Flush( 0 );
 #if UNICODE
