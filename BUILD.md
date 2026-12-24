@@ -148,18 +148,10 @@ system and the network transport at run time.
   (`SetRes <w>x<h> not applied: borderless fullscreen stays at <w>x<h>`). With `False` fullscreen is exclusive: the
   display changes to the mode nearest `FullscreenViewportX/Y`, and `SetRes` changes the mode and keeps its size there.
   Leaving fullscreen gives the window back its size. The web and Android builds do not read the key.
-- **Playing on a server.** `appServerScript()` is true while the level comes from a remote server, and on a client from
-  the first package opened that a server sent (a `.uxx` or `.tmp` file, by any path) until the game exits. Script then
-  writes no stat log, starts no program (`RELAUNCH` and the commandlets included), opens outside addresses only as http
-  and https, records demos only by a plain file name, saves settings only to a plain ini name, and leaves
-  `[Engine.StatLog]` and `[Core.System]` as they are. A server's level is never saved. Servers are not limited, nor is a
-  client that has only met installed packages once it has left. The `set` command never changes those two sections:
-  they are edited in the ini.
-- **New connections.** A server on UDP takes 60 new connections per address and minute, then ignores that address until
-  the minute is over: `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (0 or no key is 60, a negative value no limit).
-- **A player's calls.** `ServerReStartGame` starts the map again only once the match has ended for that player (the pawn
-  is in its `GameEnded` state), and `ShowPath` makes one path marker a second per player. A call at another time is
-  ignored (`DevNet` in the log).
+- **Playing on a server.** `RELAUNCH` and saving the game are not available, and only http and https addresses open.
+- **New connections.** `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` is how many a server on UDP takes from one address in a
+  minute (0 or no key is 60, a negative value no limit).
+- **Map restart.** Players can start the map again once the match has ended.
 - **Settings from outside.** `-ini:<File>:[<Section>]:<Key>=<Value>` (`User`/`System` name the user and system inis)
   sets any config key right after the config cache loads, and the value is written into the ini.
 - **Frame cap.** `[Engine.Engine] FrameRateCap` (120; 0 or less is uncapped) when the engine sets no max tick rate;
@@ -181,8 +173,8 @@ system and the network transport at run time.
   window's Dedicated button `<url> -server log=<file>`): the game exits, and once it has, its running executable
   starts again with the arguments on Linux and Windows; with `-server` the game binary is the dedicated server. The
   SDL launcher has no driver wizard, so `-changevideo` restarts the game on its render device. An Android app closes;
-  on the web it is a fatal error, `Failed to launch process. Relaunch: <arguments>`. A key's binding or an alias
-  cannot run it (`GInputCommands`); the menus and the console can.
+  on the web it is a fatal error, `Failed to launch process. Relaunch: <arguments>`. The menus and the
+  console can run it, a key's binding cannot.
 - **Game pads.** `[NSDLDrv.NSDLClient] UseJoystick` (on) is read every tick, so the game's own option opens or closes
   the pad at once (`NSDLClient: game pads on|off (UseJoystick)`); the first pad connected is used, with hot-plug
   (`NSDLClient: game pad connected: <name>`). Sticks and triggers are read from the pad's state every tick. On the web
