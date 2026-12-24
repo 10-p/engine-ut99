@@ -151,8 +151,8 @@ system and the network transport at run time.
   `CANCEL` (F10) during a download first skips the file if the package is optional. A finished file goes to
   `Cache/<GUID>.uxx` with a `cache.ini` entry and logs `Received '<package>'`. The largest package is
   1 GB.
-- **Joining.** Each package the server lists is looked up by its GUID: a local file of the announced size counts as
-  found, one of another size is checked by its GUID (on the web from the page's manifest), and a package already
+- **Joining.** Each package the server lists is looked up by its GUID, on the web by the announced size and else by the
+  GUID in the page's manifest; another version of it is downloaded. A package already
   loaded in another version refuses the join ("Package '<name>' is already loaded. Please restart the game and join
   by IP or from the command line").
 - **Proxy networking** (web, experimental). `NetworkDevice=ProxyNetDrv.ProxyNetDriver` joins a native server through

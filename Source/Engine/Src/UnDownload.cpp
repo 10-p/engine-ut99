@@ -82,7 +82,7 @@ void UDownload::ReceiveData( BYTE* Data, INT Count )
 	}
 	if( Count > 0 )
 	{
-		// No more than the server said there is; a compressed file can be a little larger than what is in it.
+		// The size of the file. A packed one can be a little larger.
 		const INT Limit = IsCompressed ? Info->FileSize + Info->FileSize/4 + 65536 : Info->FileSize;
 		if( *Error || Count>Limit-Transfered )
 		{

@@ -10,8 +10,7 @@
 #include "UnNet.h"
 
 //
-// Whether this machine has a package file with the server's GUID. On the web, opening a file fetches it, so there one of
-// the size the server announced is taken as it is; elsewhere two versions of the same size are told apart.
+// Whether this machine has the server's version of a package. On the web, where opening a file fetches it, the size decides.
 //
 static UBOOL HasPackageFile( FPackageInfo& Info )
 {

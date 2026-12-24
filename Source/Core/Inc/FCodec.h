@@ -224,7 +224,7 @@ private:
 				Writer << B;
 			}
 		}
-		// Reads a tree of at most 256 leaves, no deeper than the number of bytes there are; returns whether it is one.
+		// Reads a tree of 256 leaves at most; returns whether it could.
 		UBOOL ReadTable( FBitReader& Reader, INT& Leaves, INT Depth=0 )
 		{
 			if( Depth>255 || Reader.AtEnd() )
@@ -325,7 +325,7 @@ public:
 		FHuffman Root(-1);
 		if( !Root.ReadTable( Reader, Leaves ) )
 			return 0;
-		// Every symbol takes a bit or more. A tree of one leaf takes none, and no encoder writes one for data.
+		// Every symbol takes a bit or more.
 		if( Total<0 || Total>MAX_DECODED_SIZE || (SQWORD)Total>(SQWORD)InArray.Num()*8 || (Total>0 && Root.Ch!=-1) )
 			return 0;
 		while( Total-- > 0 )

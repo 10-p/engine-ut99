@@ -1299,8 +1299,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			if( !Bunch.IsError() && appStricmp(*Cmd,TEXT("SKIP"))==0 )
 			{
 				debugf( TEXT("User skipped download of '%s'"), SrcFilename );
-				// The package leaves the map of a player who has not joined; a joined player's map is in use. Another
-				// channel may have removed one meanwhile, so the place in the list is looked up.
+				// The package leaves the map of a player who has not joined.
 				TArray<FPackageInfo>& List = Connection->PackageMap->List;
 				if( !Connection->Actor )
 					for( INT i=0; i<List.Num(); i++ )

@@ -100,7 +100,7 @@ void UHTTPDownload::ReceiveFile( UNetConnection* InConnection, INT InPackageInde
 	else
 		DownloadURL = FURL( &Base, *(StrURL + File), TRAVEL_Relative );
 
-	// A control character would end the request line and start another: no URL has one.
+	// A URL has no control characters.
 	FString Whole = DownloadURL.String();
 	for( const TCHAR* Ch=*Whole; *Ch; Ch++ )
 		if( (BYTE)*Ch < ' ' )
@@ -261,7 +261,7 @@ void UHTTPDownload::Tick()
 		FetchData();
 		if( Headers.Num()>256 || ReceivedData.Num()>65536 )
 		{
-			// No server has that much to say before the file.
+			// The header is over its size.
 			DownloadError( *FString::Printf( LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), *DownloadURL.String() ) );
 			HTTPState = HTTP_Closed;
 			return;
