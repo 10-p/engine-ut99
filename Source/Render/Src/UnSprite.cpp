@@ -507,6 +507,10 @@ void FDynamicChunk::Filter( UViewport* Viewport, FSceneNode* Frame, INT iNode, I
 		FrontRaster = BackRaster = Raster;
 	}
 
+	// What lies in the plane itself is seen from both sides.
+	if( !Front && !Back )
+		Front = Back = 1;
+
 	// Filter it down.
 	INT CSG = Node.IsCsg();
 	if( Front && FrontRaster )
