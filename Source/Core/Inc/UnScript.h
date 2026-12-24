@@ -62,10 +62,10 @@ BYTE CORE_API GRegisterNative( INT iNative, const Native& Func );
 #define P_GET_OBJECT_OPTX(cls,var,def)cls*  var=def;                       Stack.Step( Stack.Object, &var    );
 #define P_GET_OBJECT_REF(cls,var)     cls*  var##T=NULL; GPropAddr=0;      Stack.Step( Stack.Object, &var##T ); cls**    var = GPropAddr ? (cls   **)GPropAddr:&var##T;
 #define P_GET_ARRAY_REF(typ,var)      typ   var##T[256]; GPropAddr=0;      Stack.Step( Stack.Object,  var##T ); typ*     var = GPropAddr ? (typ    *)GPropAddr: var##T;
-#define P_GET_SKIP_OFFSET(var)        _WORD var; {checkSlow(*Stack.Code==EX_Skip); Stack.Code++; \
+#define P_GET_SKIP_OFFSET(var)        _WORD var; if( *Stack.Code==EX_Skip ) {Stack.Code++; \
 	var = ReadScriptOperand<_WORD>( Stack.Code ); \
-	Stack.Code+=2; }
-#define P_FINISH                      Stack.Code++;
+	Stack.Code+=2; } else var = Stack.GetParmsSize();
+#define P_FINISH                      {if( *Stack.Code==EX_EndFunctionParms ) Stack.Code++; else Stack.SkipParms();}	// what the function does not take
 
 //
 // Convenience macros.
@@ -83,14 +83,21 @@ BYTE CORE_API GRegisterNative( INT iNative, const Native& Func );
 //
 // Iterator macros.
 //
+CORE_API extern BYTE* GForeachEnd;	// Where the expression of the foreach that begins ends; NULL once an iterator went on there.
 #define PRE_ITERATOR \
+	if( Stack.Code!=GForeachEnd ) \
+		return;	/* This is no foreach. */ \
+	GForeachEnd = NULL; \
 	INT wEndOffset = Stack.ReadWord(); \
-	BYTE B=0, Buffer[MAX_CONST_SIZE]; \
+	BYTE B=0, Buffer[MAX_SCRIPT_BUFFER]; \
+	appMemzero( Buffer, sizeof(FString) ); \
 	BYTE *StartCode = Stack.Code; \
 	do {
 #define POST_ITERATOR \
-		while( (B=*Stack.Code)!=EX_IteratorPop && B!=EX_IteratorNext ) \
+		while( Stack.Code && (B=*Stack.Code)!=EX_IteratorPop && B!=EX_IteratorNext && B!=EX_Return ) \
 			Stack.Step( Stack.Object, Buffer ); \
+		if( !Stack.Code || B==EX_Return ) \
+			break; \
 		if( *Stack.Code++==EX_IteratorNext ) \
 			Stack.Code = StartCode; \
 	} while( B != EX_IteratorPop );

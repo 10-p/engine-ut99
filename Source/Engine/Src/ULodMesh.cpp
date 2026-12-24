@@ -55,6 +55,21 @@ void ULodMesh::Serialize( FArchive& Ar )
 			// Make sure lazy arrays got loaded.
 			Verts.Load();
 
+			// All vertices that are asked for have to be there.
+			UBOOL Bad = OldFrameVerts<0 || OldFrameVerts>MAX_FRAME_VERTS || RemapAnimVerts.Num()<FrameVerts || AnimFrames>MAXINT/16/Max(OldFrameVerts,1);
+			for( INT v=0; v<FrameVerts && !Bad; v++ )
+				Bad = RemapAnimVerts(v)>=OldFrameVerts;
+			if( Bad )
+			{
+				debugf( NAME_Warning, TEXT("%s is damaged: its list of vertices does not fit"), GetFullName() );
+				OldFrameVerts = FrameVerts;
+				RemapAnimVerts.Empty();
+				for( INT v=0; v<FrameVerts; v++ )
+					RemapAnimVerts.AddItem( v );
+			}
+			if( Verts.Num()<OldFrameVerts*AnimFrames )
+				Verts.AddZeroed( OldFrameVerts*AnimFrames-Verts.Num() );
+
 			// Bigass new array.
 			TArray<FMeshVert> NewVerts;
 			NewVerts.Add( FrameVerts * AnimFrames);
@@ -79,8 +94,73 @@ void ULodMesh::Serialize( FArchive& Ar )
 			// Discard remapping array
 			RemapAnimVerts.Empty();
 		}
+		CheckFaces();
 	}
 
+	unguardobj;
+}
+
+//
+// All indices of a mesh with levels of detail come from a file. A triangle that refers to something that is not there is left out.
+//
+void ULodMesh::CheckFaces()
+{
+	guard(ULodMesh::CheckFaces);
+	INT i, Bad=0;
+	if( SpecialVerts<0 || SpecialVerts>FrameVerts || ModelVerts<0 || ModelVerts>FrameVerts-SpecialVerts )
+	{
+		SpecialVerts = Clamp( SpecialVerts, 0, FrameVerts );
+		ModelVerts   = FrameVerts-SpecialVerts;
+		Bad++;
+	}
+	for( i=0; i<Wedges.Num(); i++ )
+		if( Wedges(i).iVertex>=FrameVerts-SpecialVerts )
+		{
+			Wedges(i).iVertex = 0;
+			Bad++;
+		}
+	for( i=0; i<Materials.Num(); i++ )
+		if( Materials(i).TextureIndex<0 || Materials(i).TextureIndex>=MAX_MESH_TEXTURES )
+		{
+			Materials(i).TextureIndex = 0;
+			Bad++;
+		}
+	for( i=Faces.Num()-1; i>=0; i-- )
+		if( Faces(i).iWedge[0]>=Wedges.Num() || Faces(i).iWedge[1]>=Wedges.Num() || Faces(i).iWedge[2]>=Wedges.Num() || Faces(i).MaterialIndex>=Materials.Num() || FrameVerts==SpecialVerts )
+		{
+			Faces.Remove( i );
+			if( FaceLevel.IsValidIndex(i) )
+				FaceLevel.Remove( i );
+			Bad++;
+		}
+	for( i=SpecialFaces.Num()-1; i>=0; i-- )
+		if( SpecialFaces(i).iWedge[0]>=FrameVerts || SpecialFaces(i).iWedge[1]>=FrameVerts || SpecialFaces(i).iWedge[2]>=FrameVerts )
+		{
+			SpecialFaces.Remove( i );
+			Bad++;
+		}
+
+	// What each point and wedge becomes at a lower level: one before it.
+	if( CollapsePointThus.Num()<ModelVerts )
+		CollapsePointThus.AddZeroed( ModelVerts-CollapsePointThus.Num() );
+	if( CollapseWedgeThus.Num()<Wedges.Num() )
+		CollapseWedgeThus.AddZeroed( Wedges.Num()-CollapseWedgeThus.Num() );
+	if( FaceLevel.Num()<Faces.Num() )
+		FaceLevel.AddZeroed( Faces.Num()-FaceLevel.Num() );
+	for( i=0; i<CollapsePointThus.Num(); i++ )
+		if( CollapsePointThus(i)>i )
+		{
+			CollapsePointThus(i) = 0;
+			Bad++;
+		}
+	for( i=0; i<CollapseWedgeThus.Num(); i++ )
+		if( CollapseWedgeThus(i)>i )
+		{
+			CollapseWedgeThus(i) = 0;
+			Bad++;
+		}
+	if( Bad )
+		debugf( NAME_Warning, TEXT("%s is damaged: %i wrong number(s) were replaced"), GetFullName(), Bad );
 	unguardobj;
 }
 IMPLEMENT_CLASS(ULodMesh);
@@ -160,7 +240,7 @@ void ULodMesh::GetFrame
 	guard(UMesh::GetFrame);
 
 	// Make sure any used lazy-loadable arrays are ready.
-	Verts.Load();
+	LoadFrames();
 
 	AActor*	AnimOwner = NULL;
 
@@ -225,8 +305,8 @@ void ULodMesh::GetFrame
 			FLOAT Frame   = ::Max(AnimOwner->AnimFrame,0.f) * Seq->NumFrames;
 			INT iFrame    = appFloor(Frame);
 			Alpha         = Frame - iFrame;
-			iFrameOffset1 = (Seq->StartFrame + ((iFrame + 0) % Seq->NumFrames)) * FrameVerts;
-			iFrameOffset2 = (Seq->StartFrame + ((iFrame + 1) % Seq->NumFrames)) * FrameVerts;
+			iFrameOffset1 = GetFrameOffset( Seq->StartFrame + ((iFrame + 0) % Seq->NumFrames) );
+			iFrameOffset2 = GetFrameOffset( Seq->StartFrame + ((iFrame + 1) % Seq->NumFrames) );
 		}
 		
 
@@ -270,7 +350,7 @@ void ULodMesh::GetFrame
 
 		// Compute tweening numbers.
 		FLOAT StartFrame = Seq ? (-1.0 / Seq->NumFrames) : 0.0;
-		INT iFrameOffset = Seq ? Seq->StartFrame * FrameVerts : 0;
+		INT iFrameOffset = Seq ? GetFrameOffset( Seq->StartFrame ) : 0;
 		FLOAT Alpha = 1.0 - AnimOwner->AnimFrame / FrameHdr->CachedFrame;
 
 		if( FrameHdr->CachedSeq!=AnimOwner->AnimSequence )

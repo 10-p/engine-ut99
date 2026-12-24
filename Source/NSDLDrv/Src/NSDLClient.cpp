@@ -375,6 +375,9 @@ UBOOL UNSDLClient::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
 	if( ParseCommand( &Cmd, TEXT("EndFullscreen") ) )
 	{
+		for( INT i=0; i<Viewports.Num(); i++ )
+			if( CastChecked<UNSDLViewport>(Viewports(i))->WaitsForFrame( TEXT("EndFullscreen") ) )
+				return 1;
 		EndFullscreen();
 		return 1;
 	}

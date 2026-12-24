@@ -63,6 +63,14 @@ FName::FName( const TCHAR* Name, EFindName FindType )
 		return;
 	}
 
+	// What does not fit in a name is left off.
+	TCHAR Short[NAME_SIZE];
+	if( appStrlen(Name)>=NAME_SIZE )
+	{
+		appStrncpy( Short, Name, NAME_SIZE );
+		Name = Short;
+	}
+
 	// Try to find the name in the hash.
 	INT iHash = appStrihash(Name) & (ARRAY_COUNT(NameHash)-1);
 	for( FNameEntry* Hash=NameHash[iHash]; Hash; Hash=Hash->HashNext )
@@ -219,32 +227,28 @@ CORE_API FArchive& operator<<( FArchive& Ar, FNameEntry& E )
 	{
 		check(Ar.IsLoading());
 		INT Count;
-		for( Count=0; ; Count++ )
+		for( Count=0; !Ar.IsError(); Count++ )
 		{
-			BYTE ACh;
+			BYTE ACh=0;
 			Ar << ACh;
-			if( Count >= NAME_SIZE )
-			{
-				// Longer than a name can be: the package is bad.
-				Ar.SetError();
-				Count = 0;
-				break;
-			}
-			E.Name[Count] = FromAnsi(ACh);
 			if( ACh == 0 )
 				break;
+			if( Count < NAME_SIZE-1 )
+				E.Name[Count] = FromAnsi(ACh);
 		}
-		E.Name[Count] = 0;
+		E.Name[Min<INT>(Count,NAME_SIZE-1)] = 0;
+		if( Count > NAME_SIZE-1 )
+			debugf( NAME_Warning, TEXT("A name with %i characters was cut: %s"), Count, E.Name );
 	}
 	else
 	{
-		FString Str( E.Name );
+		FString Str( Ar.IsLoading() ? TEXT("") : E.Name );
 		Ar << Str;
-		if( Str.Len() >= NAME_SIZE )
+		if( Str.Len() > NAME_SIZE-1 )
 		{
-			// Longer than a name can be: the package is bad.
-			Ar.SetError();
-			Str = TEXT("");
+			// The length comes from the file.
+			debugf( NAME_Warning, TEXT("A name with %i characters was cut: %s"), Str.Len(), *Str.Left(NAME_SIZE-1) );
+			Str = Str.Left( NAME_SIZE-1 );
 		}
 		appStrcpy( E.Name, *Str );
 	}

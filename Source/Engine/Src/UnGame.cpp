@@ -24,6 +24,9 @@ void UGameEngine::PaintProgress()
 {
 	guard(PaintProgress);
 
+	// A dedicated server has no screen.
+	if( !Client || !Client->Viewports.Num() || !Client->Viewports(0)->Actor )
+		return;
 	FVector LoadFog(0,.1,.25);
 	FVector LoadScale(.2,.2,.2);
 	UViewport* Viewport=Client->Viewports(0);
@@ -51,18 +54,10 @@ void UGameEngine::UpdateConnectingMessage()
 		APlayerPawn* Actor = Client->Viewports(0)->Actor;
 		if( Actor->ProgressTimeOut<Actor->Level->TimeSeconds )
 		{
-			TCHAR Msg1[256], Msg2[256];
 			if( GPendingLevel->DemoRecDriver )
-			{
-				appSprintf( Msg1, TEXT("") );
-				appSprintf( Msg2, TEXT("%s"), *GPendingLevel->URL.Map );
-			}
+				SetProgress( TEXT(""), *GPendingLevel->URL.Map, 60.0 );
 			else
-			{
-				appSprintf( Msg1, LocalizeProgress("ConnectingText") );
-				appSprintf( Msg2, LocalizeProgress("ConnectingURL"), *GPendingLevel->URL.Host, *GPendingLevel->URL.Map );
-			}
-			SetProgress( Msg1, Msg2, 60.0 );
+				SetProgress( LocalizeProgress("ConnectingText"), *FString::Printf( LocalizeProgress("ConnectingURL"), *GPendingLevel->URL.Host, *GPendingLevel->URL.Map ), 60.0 );
 		}
 	}
 	unguard;
@@ -331,6 +326,13 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return 1;
 	if( UfrontFpsLogExec( Cmd, Ar ) )
 		return 1;
+	if( ParseCommand( &Str, TEXT("RELAUNCH") ) && (GPendingLevel || (GLevel && GLevel->NetDriver && GLevel->NetDriver->ServerConnection)) )
+	{
+		// Not in the middle of a network game.
+		Ar.Log( TEXT("The game cannot be started again while it is connected to a server") );
+		return 1;
+	}
+	Str = Cmd;
 	if( ParseCommand( &Str, TEXT("OPEN") ) )
 	{
 		FString Error;
@@ -400,7 +402,9 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand(&Str,TEXT("SAVEGAME")) )
 	{
-		if( appIsDigit(Str[0]) )
+		if( GLevel && GLevel->GetLevelInfo()->NetMode==NM_Client )
+			Ar.Log( TEXT("A network game is saved at the server") );
+		else if( appIsDigit(Str[0]) )
 			SaveGame( appAtoi(Str) );
 		return 1;
 	}
@@ -571,9 +575,9 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		guard(PopURL);
 		if( GLevel && GLevel->GetLevelInfo()->HubStackLevel>0 )
 		{
-			TCHAR Filename[256], SavedPortal[256];
+			TCHAR Filename[256];
+			FString SavedPortal = URL.Portal;
 			appSprintf( Filename, TEXT("%s") PATH_SEPARATOR TEXT("Game%i.usa"), *GSys->SavePath, GLevel->GetLevelInfo()->HubStackLevel-1 );
-			appStrncpy( SavedPortal, *URL.Portal, ARRAY_COUNT(SavedPortal) );
 			// As in the load branch below, the "../Save/GameN.usa" path must not be parsed as URL text: carry the
 			// base's options with TRAVEL_Partial (which drops the "pop"/push/peer ops), then set the path on Map.
 			FURL PopURL( &URL, TEXT(""), TRAVEL_Partial );
@@ -663,10 +667,13 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// External URL.
 		guard(ExternalURL);
-		if( !appServerScript() || URL.Protocol==TEXT("http") || URL.Protocol==TEXT("https") )
+		if( appIsBrowserURL( *URL.String() ) )
 			appLaunchURL( *URL.String(), TEXT(""), &Error );
 		else
-			Error = FString::Printf( LocalizeError("InvalidUrl"), *URL.String() );
+		{
+			Error = FString::Printf( TEXT("%s is not an address for a web browser"), *URL.String() );
+			debugf( TEXT("%s"), *Error );
+		}
 		unguard;
 		return 0;
 	}
@@ -880,6 +887,9 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	}
 #endif
 
+	if( !GLevel->IsPlayable() )
+		appErrorf( TEXT("The map %s is damaged"), *URL.Map );
+
 	// If pending network level.
 	if( Pending )
 	{
@@ -890,7 +900,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		// Setup network package info.
 		PackageMap->Compute();
 		for( INT i=0; i<PackageMap->List.Num(); i++ )
-			if( Pending && PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )
+			if( Pending && Pending->NetDriver && PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )	// a demo has none
 				Pending->NetDriver->ServerConnection->Logf( TEXT("HAVE GUID=%s GEN=%i"), PackageMap->List(i).Guid.String(), PackageMap->List(i).LocalGeneration );
 	}
 
@@ -1006,14 +1016,14 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	GLevel->UpdateTime(Info);
 
 	// Init the game info.
-	TCHAR Options[1024]=TEXT("");
+	FString Options;
 	TCHAR GameClassName[256]=TEXT("");
 	FString Error=TEXT("");
 	guard(InitGameInfo);
 	for( INT i=0; i<URL.Op.Num(); i++ )
 	{
-		appStrncat( Options, TEXT("?"), ARRAY_COUNT(Options) );
-		appStrncat( Options, *URL.Op(i), ARRAY_COUNT(Options) );
+		Options += TEXT("?");
+		Options += URL.Op(i);
 		Parse( *URL.Op(i), TEXT("GAME="), GameClassName, ARRAY_COUNT(GameClassName) );
 	}
 	if( GLevel->IsServer() && !Info->Game )
@@ -1466,7 +1476,7 @@ void ExportTravel( FOutputDevice& Out, AActor* Actor )
 			FString Value;
 			if
 			(	(It->PropertyFlags & CPF_Travel)
-			&&	It->ExportTextString( Index, Value, (BYTE*)Actor, &Actor->GetClass()->Defaults(0), 0 ) )
+			&&	It->ExportText( Index, Value, (BYTE*)Actor, &Actor->GetClass()->Defaults(0), 0 ) )
 			{
 				Out.Log( It->GetName() );
 				if( It->ArrayDim!=1 )
@@ -1478,7 +1488,7 @@ void ExportTravel( FOutputDevice& Out, AActor* Actor )
 					UObject* Obj = *(UObject**)( (BYTE*)Actor + It->Offset + Index*It->ElementSize );
 					Out.Logf( TEXT("%s\r\n"), Obj ? Obj->GetName() : TEXT("None") );
 				}
-				Out.Logf( TEXT("%s\r\n"), *Value );
+				Out.Log( Value + TEXT("\r\n") );
 			}
 		}
 	}
@@ -1712,8 +1722,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			// Attempt to load the map.
 			FString Error;
 			guard(AttemptLoadPending);
-			LoadMap( GPendingLevel->URL, GPendingLevel, NULL, Error );
-			if( Error!=TEXT("") )
+			if( !LoadMap( GPendingLevel->URL, GPendingLevel, NULL, Error ) || Error!=TEXT("") )
 			{
 				SetProgress( LocalizeError("ConnectionFailed"), *Error, 4.0 );
 			}

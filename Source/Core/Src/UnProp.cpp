@@ -184,72 +184,19 @@ void UProperty::ExportCpp( FOutputDevice& Out, UBOOL IsLocal, UBOOL IsParm ) con
 }
 
 //
-// The most characters ExportTextItem writes for a value, the terminator included.
-//
-static INT ExportTextMax( const UProperty* Property, BYTE* Value )
-{
-	guard(ExportTextMax);
-	INT i, Max=4;
-	if( Property->IsA(UStrProperty::StaticClass()) )
-	{
-		return ((FString*)Value)->Len() + 3;
-	}
-	else if( Property->IsA(UNameProperty::StaticClass()) )
-	{
-		return appStrlen( **(FName*)Value ) + 1;
-	}
-	else if( Property->IsA(UArrayProperty::StaticClass()) )
-	{
-		UProperty* Inner = ((UArrayProperty*)Property)->Inner;
-		for( i=0; i<((FArray*)Value)->Num(); i++ )
-			Max += ExportTextMax( Inner, (BYTE*)((FArray*)Value)->GetData() + i*Inner->ElementSize ) + 1;
-		return Max;
-	}
-	else if( Property->IsA(UFixedArrayProperty::StaticClass()) )
-	{
-		UProperty* Inner = ((UFixedArrayProperty*)Property)->Inner;
-		for( i=0; i<((UFixedArrayProperty*)Property)->Count; i++ )
-			Max += ExportTextMax( Inner, Value + i*Inner->ElementSize ) + 1;
-		return Max;
-	}
-	else if( Property->IsA(UStructProperty::StaticClass()) )
-	{
-		for( TFieldIterator<UProperty> It(((UStructProperty*)Property)->Struct); It; ++It )
-			for( i=0; i<It->ArrayDim; i++ )
-				Max += appStrlen(It->GetName()) + 16 + ExportTextMax( *It, Value + It->Offset + i*It->ElementSize );
-		return Max;
-	}
-	else return 1024;
-	unguard;
-}
-
-//
-// Export one element as text of any length.
-//
-UBOOL UProperty::ExportTextString( INT Index, FString& Text, BYTE* Data, BYTE* Delta, INT PortFlags ) const
-{
-	guard(UProperty::ExportTextString);
-	TArray<TCHAR> Buffer( ExportTextMax( this, Data + Offset + Index*ElementSize ) );
-	UBOOL Result = ExportText( Index, &Buffer(0), Data, Delta, PortFlags );
-	Text = &Buffer(0);
-	return Result;
-	unguard;
-}
-
-//
-// Export the contents of a property. ValueStr must have room for them: ExportTextString sizes its own.
+// Export the contents of a property.
 //
 UBOOL UProperty::ExportText
 (
-	INT		Index,
-	TCHAR*	ValueStr,
-	BYTE*	Data,
-	BYTE*	Delta,
-	INT		PortFlags
+	INT			Index,
+	FString&	ValueStr,
+	BYTE*		Data,
+	BYTE*		Delta,
+	INT			PortFlags
 ) const
 {
 	guard(UProperty::ExportText);
-	ValueStr[0]=0;
+	ValueStr = TEXT("");
 	if( Data==Delta || !Matches(Data,Delta,Index) )
 	{
 		ExportTextItem
@@ -389,13 +336,15 @@ void UByteProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Log( TEXT("BYTE") );
 	unguardobj;
 }
-void UByteProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UByteProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UByteProperty::ExportTextItem);
-	if( Enum && Enum->Names.IsValidIndex(*(BYTE*)PropertyValue) )
-		appSprintf( ValueStr, TEXT("%s"), *Enum->Names(*(BYTE*)PropertyValue) );
+	if( !Enum )
+		ValueStr += FString::Printf( TEXT("%i"), *PropertyValue );
+	else if( *PropertyValue<Enum->Names.Num() )
+		ValueStr += *Enum->Names(*PropertyValue);
 	else
-		appSprintf( ValueStr, TEXT("%i"), *(BYTE*)PropertyValue );
+		ValueStr += TEXT("(INVALID)");
 	unguardobj;
 }
 const TCHAR* UByteProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -487,10 +436,10 @@ void UIntProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Log( TEXT("INT") );
 	unguardobj;
 }
-void UIntProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UIntProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UIntProperty::ExportTextItem);
-	appSprintf( ValueStr, TEXT("%i"), *(INT *)PropertyValue );
+	ValueStr += FString::Printf( TEXT("%i"), *(INT*)PropertyValue );
 	unguardobj;
 }
 const TCHAR* UIntProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -548,14 +497,14 @@ void UBoolProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Log( TEXT("BITFIELD") );
 	unguardobj;
 }
-void UBoolProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UBoolProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UBoolProperty::ExportTextItem);
 	TCHAR* Temp
 	=	(TCHAR*) ((PortFlags & PPF_Localized)
 	?	(((*(BITFIELD*)PropertyValue) & BitMask) ? GTrue  : GFalse )
 	:	(((*(BITFIELD*)PropertyValue) & BitMask) ? TEXT("True") : TEXT("False")));
-	appSprintf( ValueStr, TEXT("%s"), Temp );
+	ValueStr += Temp;
 	unguardobj;
 }
 const TCHAR* UBoolProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -669,10 +618,10 @@ void UFloatProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Log( TEXT("FLOAT") );
 	unguardobj;
 }
-void UFloatProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UFloatProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UFloatProperty::ExportTextItem);
-	appSprintf( ValueStr, TEXT("%f"), *(FLOAT*)PropertyValue );
+	ValueStr += FString::Printf( TEXT("%f"), *(FLOAT*)PropertyValue );
 	unguardobj;
 }
 const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -726,6 +675,15 @@ void UObjectProperty::SerializeItem( FArchive& Ar, void* Value ) const
 {
 	guardSlow(UObjectProperty::SerializeItem);
 	Ar << *(UObject**)Value;
+
+	// C++ uses the variables of its own classes as what they are declared. Those of other classes only script sees,
+	// and there are maps that keep a class in a variable for an object.
+	if( *(UObject**)Value && PropertyClass && Ar.IsLoading() )
+	{
+		UClass* Owner = ((UObjectProperty*)this)->GetOwnerClass();
+		if( !Owner || (Owner->GetFlags() & RF_Native) )
+			CheckReference( *(UObject**)Value, PropertyClass );
+	}
 	unguardobjSlow;
 }
 UBOOL UObjectProperty::NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const
@@ -747,14 +705,18 @@ void UObjectProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Logf( TEXT("class %s*"), PropertyClass->GetNameCPP() );
 	unguardobj;
 }
-void UObjectProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UObjectProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UObjectProperty::ExportTextItem);
 	UObject* Temp = *(UObject **)PropertyValue;
 	if( Temp != NULL )
-		appSprintf( ValueStr, TEXT("%s'%s'"), Temp->GetClass()->GetName(), Temp->GetPathName() );
-	else
-		appStrcpy( ValueStr, TEXT("None") );
+	{
+		ValueStr += Temp->GetClass()->GetName();
+		ValueStr += TEXT("'");
+		ValueStr += Temp->GetPathName();
+		ValueStr += TEXT("'");
+	}
+	else ValueStr += TEXT("None");
 	unguardobj;
 }
 const TCHAR* UObjectProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -790,7 +752,9 @@ const TCHAR* UObjectProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT P
 			UClass* ObjectClass = FindObject<UClass>( ANY_PACKAGE, Temp );
 			if( !ObjectClass )
 				return NULL;
-			*(UObject**)Data = StaticFindObject( ObjectClass, ANY_PACKAGE, Other );
+			// The text names the kind, which has to be one that C++ and script expect here.
+			UObject* Object = StaticFindObject( ObjectClass, ANY_PACKAGE, Other );
+			*(UObject**)Data = Object && Object->IsA(PropertyClass) ? Object : NULL;
 			if( !*(UObject**)Data )
 				return NULL;
 		}
@@ -820,7 +784,7 @@ const TCHAR* UClassProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Po
 	{
 		// Validate metaclass.
 		UClass*& C = *(UClass**)Data;
-		if( C && C->GetClass()!=UClass::StaticClass() || !C->IsChildOf(MetaClass) )
+		if( C && (C->GetClass()!=UClass::StaticClass() || !C->IsChildOf(MetaClass)) )
 			C = NULL;
 	}
 	return Result;
@@ -874,11 +838,11 @@ void UNameProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Log( TEXT("FName") );
 	unguardobj;
 }
-void UNameProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UNameProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UNameProperty::ExportTextItem);
 	FName Temp = *(FName*)PropertyValue;
-	appStrcpy( ValueStr, *Temp );
+	ValueStr += *Temp;
 	unguardobj;
 }
 const TCHAR* UNameProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -932,18 +896,14 @@ void UStrProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Log( TEXT("FString") );
 	unguardobj;
 }
-void UStrProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UStrProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UStrProperty::ExportTextItem);
-	if( !(PortFlags & PPF_Delimited) )
-		appStrcpy( ValueStr, **(FString*)PropertyValue );
-	else
-	{
-		// Written without a format, which would cut a long string and its closing quote.
-		*ValueStr++ = '"';
-		appStrcpy( ValueStr, **(FString*)PropertyValue );
-		appStrcat( ValueStr, TEXT("\"") );
-	}
+	if( PortFlags & PPF_Delimited )
+		ValueStr += TEXT("\"");
+	ValueStr += *(FString*)PropertyValue;
+	if( PortFlags & PPF_Delimited )
+		ValueStr += TEXT("\"");
 	unguardobj;
 }
 const TCHAR* UStrProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -990,6 +950,9 @@ void UFixedArrayProperty::Link( FArchive& Ar, UProperty* Prev )
 	Super::Link( Ar, Prev );
 	Ar.Preload( Inner );
 	Inner->Link( Ar, NULL );
+	enum {MAX_FIXED_SIZE=1<<26};
+	if( Inner->ElementSize<0 || (SQWORD)Inner->ElementSize*Count>MAX_FIXED_SIZE )
+		appErrorf( TEXT("%s is damaged: %i elements of %i bytes"), GetFullName(), Count, Inner->ElementSize );
 	ElementSize    = Inner->ElementSize * Count;
 	Offset         = Align( GetOuterUField()->GetPropertiesSize(), PROPERTY_ALIGNMENT );
 	if( !(PropertyFlags & CPF_Native) )
@@ -1025,7 +988,8 @@ void UFixedArrayProperty::Serialize( FArchive& Ar )
 	guard(UFixedArrayProperty::Serialize);
 	Super::Serialize( Ar );
 	Ar << Inner << Count;
-	checkSlow(Inner);
+	if( Ar.IsLoading() && !(Inner && Count>0 && Count<=65536) )
+		appErrorf( TEXT("%s is damaged: it has no elements"), GetFullName() );
 	unguardobj;
 }
 void UFixedArrayProperty::ExportCppItem( FOutputDevice& Out ) const
@@ -1036,20 +1000,18 @@ void UFixedArrayProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Logf( TEXT("[%i]"), Count );
 	unguardobj;
 }
-void UFixedArrayProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UFixedArrayProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UFixedArrayProperty::ExportTextItem);
 	checkSlow(Inner);
-	*ValueStr++ = '(';
+	ValueStr += TEXT("(");
 	for( INT i=0; i<Count; i++ )
 	{
 		if( i>0 )
-			*ValueStr++ = ',';
+			ValueStr += TEXT(",");
 		Inner->ExportTextItem( ValueStr, PropertyValue + i*Inner->ElementSize, DefaultValue ? (DefaultValue + i*Inner->ElementSize) : NULL, PortFlags|PPF_Delimited );
-		ValueStr += appStrlen(ValueStr);
 	}
-	*ValueStr++ = ')';
-	*ValueStr++ = 0;
+	ValueStr += TEXT(")");
 	unguardobj;
 }
 const TCHAR* UFixedArrayProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -1151,8 +1113,10 @@ void UArrayProperty::SerializeItem( FArchive& Ar, void* Value ) const
 	Ar << AR_INDEX(n);
 	if( Ar.IsLoading() )
 	{
+		// Zeroed: the elements may need construction.
+		n = Ar.CheckedCount( n, c );
 		((FArray*)Value)->Empty( c );
-		((FArray*)Value)->Add( n, c );
+		((FArray*)Value)->AddZeroed( c, n );
 	}
 	BYTE* p = (BYTE*)((FArray*)Value)->GetData();
 	for( INT i=0; i<n; i++ )
@@ -1170,7 +1134,8 @@ void UArrayProperty::Serialize( FArchive& Ar )
 	guard(UArrayProperty::Serialize);
 	Super::Serialize( Ar );
 	Ar << Inner;
-	checkSlow(Inner);
+	if( Ar.IsLoading() && !Inner )
+		appErrorf( TEXT("%s is damaged: it has no elements"), GetFullName() );
 	unguardobj;
 }
 void UArrayProperty::ExportCppItem( FOutputDevice& Out ) const
@@ -1182,23 +1147,21 @@ void UArrayProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Log( TEXT(">") );
 	unguardobj;
 }
-void UArrayProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UArrayProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UArrayProperty::ExportTextItem);
 	checkSlow(Inner);
-	*ValueStr++ = '(';
+	ValueStr += TEXT("(");
 	FArray* Array       = (FArray*)PropertyValue;
 	FArray* Default     = (FArray*)DefaultValue;
 	INT     ElementSize = Inner->ElementSize;
 	for( INT i=0; i<Array->Num(); i++ )
 	{
 		if( i>0 )
-			*ValueStr++ = ',';
-		Inner->ExportTextItem( ValueStr, (BYTE*)Array->GetData() + i*ElementSize, Default ? (BYTE*)Default->GetData() + i*ElementSize : 0, PortFlags|PPF_Delimited );
-		ValueStr += appStrlen(ValueStr);
+			ValueStr += TEXT(",");
+		Inner->ExportTextItem( ValueStr, (BYTE*)Array->GetData() + i*ElementSize, (Default && i<Default->Num()) ? (BYTE*)Default->GetData() + i*ElementSize : NULL, PortFlags|PPF_Delimited );
 	}
-	*ValueStr++ = ')';
-	*ValueStr++ = 0;
+	ValueStr += TEXT(")");
 	unguardobj;
 }
 const TCHAR* UArrayProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
@@ -1353,8 +1316,8 @@ void UMapProperty::Serialize( FArchive& Ar )
 	guard(UMapProperty::Serialize);
 	Super::Serialize( Ar );
 	Ar << Key << Value;
-	checkSlow(Key);
-	checkSlow(Value);
+	if( Ar.IsLoading() && !(Key && Value) )
+		appErrorf( TEXT("%s is damaged: it has no key or no value"), GetFullName() );
 	unguardobj;
 }
 void UMapProperty::ExportCppItem( FOutputDevice& Out ) const
@@ -1369,7 +1332,7 @@ void UMapProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Log( TEXT(">") );
 	unguardobj;
 }
-void UMapProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UMapProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UMapProperty::ExportTextItem);
 	checkSlow(Key);
@@ -1552,7 +1515,7 @@ UBOOL UStructProperty::NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* D
 		for( TFieldIterator<UProperty> It(Struct); It; ++It )
 			if( Map->ObjectToIndex(*It)!=INDEX_NONE )
 				for( INT i=0; i<It->ArrayDim; i++ )
-					It->NetSerializeItem( Ar, Map, (BYTE*)Data+It->Offset+i*It->ArrayDim );
+					It->NetSerializeItem( Ar, Map, (BYTE*)Data+It->Offset+i*It->ElementSize );
 	}
 	return 1;
 	unguardobjSlow;
@@ -1562,6 +1525,8 @@ void UStructProperty::Serialize( FArchive& Ar )
 	guard(UStructProperty::Serialize);
 	Super::Serialize( Ar );
 	Ar << Struct;
+	if( Ar.IsLoading() && !Struct )
+		appErrorf( TEXT("%s is damaged: it has no struct"), GetFullName() );
 	unguardobj;
 }
 void UStructProperty::ExportCppItem( FOutputDevice& Out ) const
@@ -1570,7 +1535,7 @@ void UStructProperty::ExportCppItem( FOutputDevice& Out ) const
 	Out.Logf( TEXT("%s"), Struct->GetNameCPP() );
 	unguardobj;
 }
-void UStructProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
+void UStructProperty::ExportTextItem( FString& ValueStr, BYTE* PropertyValue, BYTE* DefaultValue, INT PortFlags ) const
 {
 	guard(UStructProperty::ExportTextItem);
 	INT Count=0;
@@ -1581,28 +1546,20 @@ void UStructProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE
 			for( INT Index=0; Index<It->ArrayDim; Index++ )
 			{
 				FString Value;
-				if( It->ExportTextString(Index,Value,PropertyValue,DefaultValue,PPF_Delimited) )
+				if( It->ExportText(Index,Value,PropertyValue,DefaultValue,PPF_Delimited) )
 				{
-					Count++;
-					if( Count == 1 )
-						*ValueStr++ = '(';
-					else
-						*ValueStr++ = ',';
-					if( It->ArrayDim == 1 )
-						ValueStr += appSprintf( ValueStr, TEXT("%s="), It->GetName() );
-					else
-						ValueStr += appSprintf( ValueStr, TEXT("%s[%i]="), It->GetName(), Index );
-					appStrcpy( ValueStr, *Value );
-					ValueStr += Value.Len();
+					ValueStr += Count++ ? TEXT(",") : TEXT("(");
+					ValueStr += It->GetName();
+					if( It->ArrayDim != 1 )
+						ValueStr += FString::Printf( TEXT("[%i]"), Index );
+					ValueStr += TEXT("=");
+					ValueStr += Value;
 				}
 			}
 		}
 	}
 	if( Count > 0 )
-	{
-		*ValueStr++ = ')';
-		*ValueStr = 0;
-	}
+		ValueStr += TEXT(")");
 	unguardobj;
 }
 const TCHAR* UStructProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const

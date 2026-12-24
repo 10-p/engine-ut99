@@ -55,6 +55,7 @@ class NSDLDRV_API UNSDLViewport : public UViewport
 	void SetClientSize( INT NewX, INT NewY, UBOOL UpdateProfile );
 	void EndFullscreen();
 	UBOOL TickInput(); // returns true if the viewport has requested death
+	UBOOL WaitsForFrame( const TCHAR* Cmd ); // keeps the command for the next tick if a frame is being drawn
 
 private:
 	// Static variables.
@@ -105,6 +106,8 @@ private:
 	INT PadMenuKey( INT Key, UBOOL HadCursor );	// the key pad key Key raises in the menus, 0 when it acted itself
 	friend class FNSDLInputTest;
 	UBOOL QuitRequested;
+	UBOOL Drawing;	// between Lock and Unlock
+	TArray<FString> Waiting;	// the commands WaitsForFrame kept
 	DOUBLE InputUpdateTime;	// DOUBLE: see TickInput
 public:
 	INT HoldCount;

@@ -314,8 +314,8 @@ UBOOL ULevel::DestroyActor( AActor* ThisActor, UBOOL bNetForce )
 	if( NetDriver )
 		NetDriver->NotifyActorDestroyed( ThisActor );
 
-	// If demo recording, notify the demo.
-	if( DemoRecDriver && !DemoRecDriver->ServerConnection )
+	// Notify the demo, which is recorded or played.
+	if( DemoRecDriver )
 		DemoRecDriver->NotifyActorDestroyed( ThisActor );
 
 	// Remove the actor from the actor list.
@@ -417,6 +417,18 @@ void ULevel::CleanupDestroyed( UBOOL bForce )
 	// If editor, let garbage collector destroy objects.
 	if( GIsEditor )
 		return;
+
+	// Script can come here in the middle of a tick, by saving the game. What it spawned waits to be ticked.
+	guard(ForgetSpawned);
+	if( InTick )
+	{
+		FActorLink* Lists[2] = { NewlySpawned, TickingSpawned };
+		for( INT i=0; i<ARRAY_COUNT(Lists); i++ )
+			for( FActorLink* Link=Lists[i]; Link; Link=Link->Next )
+				if( Link->Actor && Link->Actor->bDeleteMe )
+					Link->Actor = NULL;
+	}
+	unguard;
 
 	guard(FinishDestroyedActors);
 	while( FirstDeleted!=NULL )
@@ -522,14 +534,30 @@ APlayerPawn* ULevel::SpawnPlayActor( UPlayer* Player, ENetRole RemoteRole, const
 	if( !PlayerClass )
 		PlayerClass = StaticLoadClass( APlayerPawn::StaticClass(), NULL, TEXT("ini:URL.Class"), NULL, LOAD_NoWarn, PackageMap );
 	if( !PlayerClass )
+	{
+		// The ini can name a class that is gone or that is none for a player: the one that it was shipped with, or the
+		// game's own.
+		FString Shipped;
+		if( GConfig->GetString( TEXT("DefaultPlayer"), TEXT("Class"), Shipped, TEXT("DefUser.ini") ) )
+			PlayerClass = StaticLoadClass( APlayerPawn::StaticClass(), NULL, *Shipped, NULL, LOAD_NoWarn, PackageMap );
+		AGameInfo* Game = GetLevelInfo()->Game;
+		if( !PlayerClass && Game && Game->DefaultPlayerClass && Game->DefaultPlayerClass->IsChildOf(APlayerPawn::StaticClass()) )
+			PlayerClass = Game->DefaultPlayerClass;
+	}
+	if( !PlayerClass && Conn )
+	{
+		Error = LocalizeError("LoadPlayerClass");
+		return NULL;
+	}
+	if( !PlayerClass )
 		appErrorf( TEXT("%s"), LocalizeError("LoadPlayerClass") );
 
 	// Make the option string.
-	TCHAR Options[1024]=TEXT("");
+	FString Options;
 	for( INT i=0; i<URL.Op.Num(); i++ )
 	{
-		appStrncat( Options, TEXT("?"), ARRAY_COUNT(Options) );
-		appStrncat( Options, *URL.Op(i), ARRAY_COUNT(Options) );
+		Options += TEXT("?");
+		Options += URL.Op(i);
 	}
 
 	// Tell UnrealScript to log in.

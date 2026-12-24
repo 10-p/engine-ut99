@@ -256,13 +256,19 @@ const TCHAR* UObject::GetPathName( UObject* StopOuter, TCHAR* Str ) const
 	TCHAR* Result = Str ? Str : appStaticString1024();
 	if( this!=StopOuter )
 	{
+		// The result has room for this many names and that of a class. Of an object that is inside of more, the inner ones are named.
+		enum {MAX_NAMES=14};
+		const UObject* Chain[MAX_NAMES];
+		INT Num=0;
+		for( const UObject* Object=this; Object && Object!=StopOuter && Num<MAX_NAMES; Object=Object->Outer )
+			Chain[Num++] = Object;
 		*Result = 0;
-		if( Outer!=StopOuter )
+		while( Num-->0 )
 		{
-			Outer->GetPathName( StopOuter, Result );
-			appStrcat( Result, TEXT(".") );
+			appStrcat( Result, Chain[Num]->GetName() );
+			if( Num )
+				appStrcat( Result, TEXT(".") );
 		}
-		appStrcat( Result, GetName() );
 	}
 	else appSprintf( Result, TEXT("None") );
 
@@ -309,7 +315,8 @@ UBOOL UObject::ConditionalDestroy()
 		// A Destroy may delete its own object: a net channel purged before its unreachable
 		// connection routes the Destroy to the connection (UChannel::RouteDestroy), which deletes every
 		// channel it owns, this one included. ~UObject empties the slot, so don't read `this` any more.
-		if( GObjObjects(SavedIndex)!=this )
+		// The table itself is gone when a static class is destroyed after an error exit.
+		if( !GObjObjects.IsValidIndex(SavedIndex) || GObjObjects(SavedIndex)!=this )
 			return 1;
 		if( !(GetFlags()&RF_DebugDestroy) )
 			appErrorf( TEXT("%s failed to route Destroy"), GetFullName() );
@@ -510,6 +517,8 @@ void UObject::Serialize( FArchive& Ar )
 			Ar << StateFrame->Node << StateFrame->StateNode;
 			Ar << StateFrame->ProbeMask;
 			Ar << StateFrame->LatentAction;
+			if( Ar.IsLoading() && !IsPollFunction(StateFrame->LatentAction) )
+				StateFrame->LatentAction = 0;	// It is called by its number.
 			if( StateFrame->Node )
 			{
 				Ar.Preload( StateFrame->Node );
@@ -518,8 +527,12 @@ void UObject::Serialize( FArchive& Ar )
 				INT Offset = StateFrame->Code ? StateFrame->Code - &StateFrame->Node->Script(0) : INDEX_NONE;
 				Ar << AR_INDEX(Offset);
 				if( Offset!=INDEX_NONE )
-					if( Offset<0 || Offset>=StateFrame->Node->Script.Num() )
+				{
+					if( Offset<0 || Offset>=StateFrame->Node->Script.Num() || !StateFrame->Node->IsA(UState::StaticClass()) )
 						appErrorf( TEXT("%s: Offset mismatch: %i %i"), GetFullName(), Offset, StateFrame->Node->Script.Num() );
+					if( Ar.IsLoading() )
+						Offset = StateFrame->Node->NextStatement( Offset );	// One that saved the game goes on with the next.
+				}
 				StateFrame->Code = Offset!=INDEX_NONE ? &StateFrame->Node->Script(Offset) : NULL;
 			}
 			else StateFrame->Code = NULL;
@@ -572,7 +585,7 @@ void UObject::ExportProperties
 			for( INT j=0; j<It->ArrayDim; j++ )
 			{
 				// Export single element.
-				TCHAR Value[4096];
+				FString Value;
 				if( It->ExportText( j, Value, Object, (DiffClass && DiffClass->IsChildOf(It.GetStruct())) ? Diff : NULL, PPF_Delimited ) )
 				{
 					if
@@ -588,9 +601,10 @@ void UObject::ExportProperties
 						}
 					}
 					if( It->ArrayDim == 1 )
-						Out.Logf( TEXT("%s %s=%s\r\n"), appSpc(Indent), It->GetName(), Value );
+						Out.Logf( TEXT("%s %s="), appSpc(Indent), It->GetName() );
 					else
-						Out.Logf( TEXT("%s %s(%i)=%s\r\n"), appSpc(Indent), It->GetName(), j, Value );
+						Out.Logf( TEXT("%s %s(%i)="), appSpc(Indent), It->GetName(), j );
+					Out.Log( Value + TEXT("\r\n") );
 				}
 			}
 		}
@@ -759,12 +773,8 @@ void UObject::LoadConfig( UBOOL Propagate, UClass* Class, const TCHAR* InFilenam
 	if( Propagate && Class->GetSuperClass() )
 		LoadConfig( Propagate, Class->GetSuperClass(), InFilename );
 	UBOOL PerObject = ((GetClass()->ClassFlags & CLASS_PerObjectConfig) && GetIndex()!=INDEX_NONE);
-	const TCHAR* Filename
-	=	InFilename
-	?	InFilename
-	:	(PerObject && Outer!=GObjTransientPkg)
-	?	GetOuter()->GetName()
-	:	*GetClass()->ClassConfigName;
+	const FString ConfigFile = appConfigFileName( (PerObject && Outer && Outer!=GObjTransientPkg) ? GetOuter()->GetName() : *GetClass()->ClassConfigName );
+	const TCHAR* Filename = InFilename ? InFilename : *ConfigFile;
 	for( TFieldIterator<UProperty> It(Class); It; ++It )
 	{
 		if( It->PropertyFlags & CPF_Config )
@@ -872,15 +882,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 {
 	guard(UObject::SaveConfig);
 	UBOOL PerObject = ((GetClass()->ClassFlags & CLASS_PerObjectConfig) && GetIndex()!=INDEX_NONE);
-	const TCHAR* Filename
-	=	InFilename
-	?	InFilename
-	:	(PerObject && Outer!=GObjTransientPkg)
-	?	GetOuter()->GetName()
-	:	*GetClass()->ClassConfigName;
-	// A server's package names no path and no file type for a client's settings.
-	if( appServerScript() && !InFilename && (appStrchr(Filename,'/') || appStrchr(Filename,'\\') || appStrchr(Filename,':') || appStrchr(Filename,'.')) )
-		return;
+	const FString ConfigFile = appConfigFileName( (PerObject && Outer && Outer!=GObjTransientPkg) ? GetOuter()->GetName() : *GetClass()->ClassConfigName );
+	const TCHAR* Filename = InFilename ? InFilename : *ConfigFile;
 	for( TFieldIterator<UProperty> It(GetClass()); It; ++It )
 	{
 		if( (It->PropertyFlags & Flags)==Flags )
@@ -895,6 +898,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 				continue;
 			if( Array )
 			{
+				if( appIsProtectedSetting( Section, Key, TEXT("") ) )
+					continue;
 				TMultiMap<FString,FString>* Sec = GConfig->GetSectionPrivate( Section, 1, 0, Filename );
 				check(Sec);
 				Sec->Remove( Key );
@@ -903,8 +908,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 				for( INT i=0; i<Ptr->Num(); i++ )
 				{
 					FString Buffer;
-					BYTE* Dest = (BYTE*)Ptr->GetData() + i*Size - Array->Inner->Offset;
-					Array->Inner->ExportTextString( 0, Buffer, Dest, Dest, 0 );
+					BYTE* Dest = (BYTE*)Ptr->GetData() + i*Size;
+					Array->Inner->ExportTextItem( Buffer, Dest, Dest, 0 );
 					Sec->Add( Key, *Buffer );
 				}
 			}
@@ -930,7 +935,7 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 					appSprintf( TempKey, TEXT("%s[%i]"), It->GetName(), Index );
 					Key = TempKey;
 				}
-				It->ExportTextString( Index, Value, (BYTE*)this, (BYTE*)this, 0 );
+				It->ExportText( Index, Value, (BYTE*)this, (BYTE*)this, 0 );
 				GConfig->SetString( Section, Key, *Value, Filename );
 			}
 		}
@@ -975,7 +980,7 @@ void UObject::ResetConfig( UClass* Class )
 			if( Value )
 			{
 				*Value++ = 0;
-				GConfig->SetString( Class->GetPathName(), Key, Value, *Class->ClassConfigName );
+				GConfig->SetString( Class->GetPathName(), Key, Value, *appConfigFileName(*Class->ClassConfigName) );
 			}
 		}
 	}
@@ -1751,8 +1756,8 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				FString Temp;
 				if( Class->Defaults.Num() )
-					Property->ExportTextString( 0, Temp, &Class->Defaults(0), &Class->Defaults(0), PPF_Localized );
-				Ar.Log( Temp );
+					Property->ExportText( 0, Temp, &Class->Defaults(0), &Class->Defaults(0), PPF_Localized );
+				Ar.Log( *Temp );
 			}
 			else Ar.Logf( NAME_ExecWarning, TEXT("Unrecognized property %s"), PropertyName );
 		}
@@ -1775,7 +1780,10 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				while( *Str==' ' )
 					Str++;
-				GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
+				if( appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), PropertyName, Str ) )
+					Ar.Logf( NAME_ExecWarning, TEXT("%s can only be changed in the ini file"), PropertyName );
+				else
+					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
 			}
 			else Ar.Logf( NAME_ExecWarning, TEXT("Unrecognized property %s"), PropertyName );
 		}
@@ -1995,6 +2003,19 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 //
 // Safe load error-handling.
 //
+//
+// Drop a loaded reference to an object of another kind than C++ takes it for.
+//
+void UObject::CheckReference( UObject*& Object, UClass* Expected )
+{
+	guardSlow(UObject::CheckReference);
+	if( Object->GetClass() && !Object->IsA(Expected) )
+	{
+		debugf( NAME_Warning, TEXT("Reference to %s dropped: no %s"), Object->GetFullName(), Expected->GetName() );
+		Object = NULL;
+	}
+	unguardSlow;
+}
 void UObject::SafeLoadError( DWORD LoadFlags, const TCHAR* Error, const TCHAR* Fmt, ... )
 {
 	// Variable arguments setup.
@@ -2189,10 +2210,10 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	// See if the name is specified in the .ini file.
 	UBOOL SystemIni = (appStrnicmp( InName, TEXT("ini:"), 4 )==0);
 	UBOOL UserIni   = (appStrnicmp( InName, TEXT("usr:"), 4 )==0);
-	if( (SystemIni||UserIni) && appStrlen(InName)<256 && appStrchr(InName,'.') )
+	if( (SystemIni||UserIni) && appStrlen(InName)<1024 && appStrchr(InName,'.') )
 	{
 		// Get .ini key and section.
-		TCHAR Section[256];
+		TCHAR Section[1024];
 		appStrcpy( Section, InName+4 );
 		TCHAR* Key = Section;
 		while( appStrchr(Key,'.') )
@@ -2214,9 +2235,11 @@ UBOOL UObject::ResolveName( UObject*& InPackage, const TCHAR*& InName, UBOOL Cre
 	// Handle specified packages.
 	while( appStrchr(InName,'.') )
 	{
-		// A package part longer than the buffer is cut: no package has that name.
-		TCHAR PartialName[256];
-		appStrncpy( PartialName, InName, Min<INT>( ARRAY_COUNT(PartialName), appStrchr(InName,'.')-InName+1 ) );
+		TCHAR PartialName[NAME_SIZE];
+		INT Length = appStrchr(InName,'.') - InName;
+		if( Length>=NAME_SIZE )
+			return 0;
+		appStrncpy( PartialName, InName, Length+1 );
 		if( Create )
 		{
 			InPackage = CreatePackage( InPackage, PartialName );
@@ -2312,7 +2335,7 @@ UClass* UObject::StaticLoadClass( UClass* BaseClass, UObject* InOuter, const TCH
 	{
 		UClass* Class = LoadObject<UClass>( InOuter, InName, Filename, LoadFlags | LOAD_Throw, Sandbox );
 		if( Class && !Class->IsChildOf(BaseClass) )
-			appThrowf( LocalizeError("LoadClassMismatch"), Class->GetFullName(), BaseClass->GetFullName() );
+			appThrowf( LocalizeError("LoadClassMismatch"), Class->GetFullName(), BaseClass->GetOuter()->GetName(), BaseClass->GetName() );
 		return Class;
 	}
 	catch( const TCHAR* Error )
@@ -3938,9 +3961,15 @@ void UCommandlet::execMain( FFrame& Stack, RESULT_DECL )
 
 	P_GET_STR(Parms);
 	P_FINISH;
+	// The tools of ucc read and write files that their parameters name: not for the scripts of a game.
+	if( GIsClient && !GIsEditor )
+	{
+		Stack.Logf( NAME_ScriptWarning, TEXT("%s runs in ucc only"), GetClass()->GetName() );
+		*(INT*)Result = 1;
+		return;
+	}
 
-	// The commandlets are tools that write files.
-	*(INT*)Result = appServerScript() ? 1 : Main( *Parms );
+	*(INT*)Result = Main( *Parms );
 
 	unguardexecSlow;
 }
@@ -4058,7 +4087,7 @@ void UObject::SetLanguage( const TCHAR* LangExt )
 	guard(UObject::SetLanguage);
 	if( appStricmp(LangExt,GLanguage)!=0 )
 	{
-		appStrcpy( GLanguage, LangExt );
+		appStrncpy( GLanguage, LangExt, ARRAY_COUNT(GObjCachedLanguage) );
 		appStrcpy( GNone,  LocalizeGeneral( TEXT("None"),  TEXT("Core")) );
 		appStrcpy( GTrue,  LocalizeGeneral( TEXT("True"),  TEXT("Core")) );
 		appStrcpy( GFalse, LocalizeGeneral( TEXT("False"), TEXT("Core")) );

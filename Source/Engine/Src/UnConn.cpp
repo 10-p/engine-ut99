@@ -436,6 +436,12 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 			Bunch.bClose       = bControl ? Reader.ReadBit() : 0;
 			Bunch.bReliable    = Reader.ReadBit();
 			Bunch.ChIndex      = Reader.ReadInt( MAX_CHANNELS );
+			if( Bunch.ChIndex>=MAX_CHANNELS )
+			{
+				// The number's bits can hold more than there are channels.
+				debugf( NAME_DevNet, TEXT("Bunch for channel %i ignored"), Bunch.ChIndex );
+				return;
+			}
 			Bunch.ChSequence   = Bunch.bReliable ? MakeRelative(Reader.ReadInt(MAX_CHSEQUENCE),InReliable[Bunch.ChIndex],MAX_CHSEQUENCE) : 0;
 			Bunch.ChType       = (Bunch.bReliable||Bunch.bOpen) ? Reader.ReadInt(CHTYPE_MAX) : CHTYPE_None;
 			INT BunchDataBits  = Reader.ReadInt( UNetConnection::MaxPacket*8 );

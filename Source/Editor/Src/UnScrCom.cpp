@@ -807,7 +807,7 @@ INT FScriptCompiler::GetToken( FToken& Token, const FPropertyBase* Hint, INT NoC
 		c = GetChar(1);
 		while( (c!='"') && !IsEOL(c) )
 		{
-			if( c==PATH_SEPARATOR[0] )
+			if( c=='\\' )
 			{
 				c = GetChar(1);
 				if( IsEOL(c) )
@@ -5490,7 +5490,7 @@ void VARARGS FScriptCompiler::AddResultText( TCHAR* Fmt, ... )
 {
 	TCHAR TempStr[4096];
 	GET_VARARGS( TempStr, ARRAY_COUNT(TempStr), Fmt );
-	debugf( NAME_Log, TempStr );
+	debugf( NAME_Log, TEXT("%s"), TempStr );
 	if( ErrorText )
 		ErrorText->Log( TempStr );
 };

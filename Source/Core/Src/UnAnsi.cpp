@@ -418,6 +418,7 @@ CORE_API INT appGetVarArgs( TCHAR* Dest, INT Count, const TCHAR*& Fmt )
 #else
 	INT Result = _vsnprintf( Dest, Count, Fmt, ArgPtr );
 #endif
+	Dest[Count-1] = 0; // a text that was cut has no end yet
 	va_end( ArgPtr );
 	return Result;
 }

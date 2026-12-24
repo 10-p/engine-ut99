@@ -75,12 +75,20 @@ CORE_API void* appGetDllHandle( const TCHAR* DllName );
 CORE_API void appFreeDllHandle( void* DllHandle );
 CORE_API void* appGetDllExport( void* DllHandle, const TCHAR* ExportName );
 CORE_API void appLaunchURL( const TCHAR* URL, const TCHAR* Parms=NULL, FString* Error=NULL );
+
+// Names and addresses that come from scripts and packages.
 CORE_API void appCreateProc( const TCHAR* URL, const TCHAR* Parms );
 CORE_API void appEnableFastMath( UBOOL Enable );
 CORE_API class FGuid appCreateGuid();
 CORE_API void appCreateTempFilename( const TCHAR* Path, TCHAR* Result256 );
 CORE_API void appCleanFileCache();
 CORE_API UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out );
+CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value );
+CORE_API const TCHAR* appFileNameOnly( const TCHAR* Path );
+CORE_API FString appConfigFileName( const TCHAR* Name );
+CORE_API UBOOL appIsGamePath( const TCHAR* Path );
+CORE_API FString appRelaunchParms( const TCHAR* Parms );
+CORE_API UBOOL appIsBrowserURL( const TCHAR* URL );
 
 /*-----------------------------------------------------------------------------
 	Clipboard.

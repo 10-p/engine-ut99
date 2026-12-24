@@ -13,24 +13,31 @@
 	FOutputDevice implementation.
 -----------------------------------------------------------------------------*/
 
+//
+// Whether the ini file silences a kind of message. An error is none: whoever reports one relies on the game to end.
+//
+static UBOOL IsSilenced( const FOutputDevice* Out, EName Event )
+{
+	return FName::SafeSuppressed(Event) && Event!=NAME_Critical && Out!=GError;
+}
 void FOutputDevice::Log( EName Event, const TCHAR* Str )
 {
-	if( !FName::SafeSuppressed(Event) )
+	if( !IsSilenced(this,Event) )
 		Serialize( Str, Event );
 }
 void FOutputDevice::Log( const TCHAR* Str )
 {
-	if( !FName::SafeSuppressed(NAME_Log) )
+	if( !IsSilenced(this,NAME_Log) )
 		Serialize( Str, NAME_Log );
 }
 void FOutputDevice::Log( const FString& S )
 {
-	if( !FName::SafeSuppressed(NAME_Log) )
+	if( !IsSilenced(this,NAME_Log) )
 		Serialize( *S, NAME_Log );
 }
 void FOutputDevice::Log( enum EName Type, const FString& S )
 {
-	if( !FName::SafeSuppressed(Type) )
+	if( !IsSilenced(this,Type) )
 		Serialize( *S, Type );
 }
 // Formats a log line and serializes it whole: in a stack buffer when it fits, else in a heap buffer grown until it
@@ -60,7 +67,7 @@ static void SerializeLogf( FOutputDevice* Out, EName Event, const TCHAR* Fmt, va
 }
 void FOutputDevice::Logf( EName Event, const TCHAR* Fmt, ... )
 {
-	if( !FName::SafeSuppressed(Event) )
+	if( !IsSilenced(this,Event) )
 	{
 		va_list Args;
 		va_start( Args, Fmt );
@@ -70,7 +77,7 @@ void FOutputDevice::Logf( EName Event, const TCHAR* Fmt, ... )
 }
 void FOutputDevice::Logf( const TCHAR* Fmt, ... )
 {
-	if( !FName::SafeSuppressed(NAME_Log) )
+	if( !IsSilenced(this,NAME_Log) )
 	{
 		va_list Args;
 		va_start( Args, Fmt );
@@ -86,8 +93,8 @@ void FOutputDevice::Logf( const TCHAR* Fmt, ... )
 void FArray::Realloc( INT ElementSize )
 {
 	guard(FArray::Realloc);
-	if( ArrayMax<0 || (SQWORD)ArrayMax*ElementSize>MAXINT )
-		appErrorf( TEXT("Array too large: %i*%i"), ArrayMax, ElementSize );
+	if( ArrayMax<ArrayNum || (SQWORD)ArrayMax*ElementSize>MAXINT )
+		appErrorf( TEXT("Array of %i elements of %i bytes"), Max(ArrayMax,ArrayNum), ElementSize );
 	INT TotalSize = ArrayMax * ElementSize;
 	Data = appRealloc( Data, TotalSize, TEXT("FArray") );
 	unguardf(( TEXT("%i*%i"), ArrayMax, ElementSize ));
@@ -200,6 +207,19 @@ FString FString::Printf( const TCHAR* Fmt, ... )
 	GET_VARARGS( TempStr, ARRAY_COUNT(TempStr), Fmt );
 	return FString(TempStr);
 }
+INT FArchive::CheckedCount( SQWORD Count, INT ElementSize )
+{
+	guardSlow(FArchive::CheckedCount);
+	const INT Size=TotalSize(), Left=Size!=INDEX_NONE ? Size-Tell() : MAXINT;
+	if( Count<0 || Count>Left || Count*ElementSize>MAXINT )
+	{
+		debugf( NAME_Warning, TEXT("Damaged data: %i elements of %i bytes, with %i bytes left to read"), (INT)Count, ElementSize, Left );
+		ArIsError = 1;
+		Count     = 0;
+	}
+	return (INT)Count;
+	unguardSlow;
+}
 CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 {
 	guard(FString<<);
@@ -209,25 +229,25 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 	if( Ar.IsLoading() )
 	{
 		// The length may be bad data, or have no positive value.
-		if( SaveNum==(INT)0x80000000 || Ar.ValidCount(Abs(SaveNum))!=Abs(SaveNum) )
+		INT Num = Abs(SaveNum);
+		if( SaveNum==(INT)0x80000000 || Ar.ValidCount(Num)!=Num )
 		{
 			Ar.SetError();
 			A.Empty();
 			return Ar;
 		}
-		A.ArrayMax = A.ArrayNum = Abs(SaveNum);
-		A.Realloc( sizeof(TCHAR) );
+		// The text grows with the characters that arrive, and ends in a zero.
+		((TArray<TCHAR>&)A).Empty( Min(Num,4096) );
 		if( SaveNum>=0 )
-			for( INT i=0; i<A.Num(); i++ )
-				{ANSICHAR ACh; Ar << *(BYTE*)&ACh; A(i)=FromAnsi(ACh);}
+			for( INT i=0; i<Num && !Ar.IsError(); i++ )
+				{ANSICHAR ACh; Ar << *(BYTE*)&ACh; A.AddItem( FromAnsi(ACh) );}
 		else
-			for( INT i=0; i<A.Num(); i++ )
-				{UNICHAR UCh; Ar << UCh; A(i)=FromUnicode(UCh);}
-		// The data need not end in a zero.
-		if( A.Num() )
-			A(A.Num()-1) = 0;
-		if( Ar.IsLoading() && A.Num()==1 )
+			for( INT i=0; i<Num && !Ar.IsError(); i++ )
+				{UNICHAR UCh; Ar << UCh; A.AddItem( FromUnicode(UCh) );}
+		if( Ar.IsError() || A.Num()<=1 )
 			A.Empty();
+		else
+			A( A.Num()-1 ) = 0;
 	}
 	else
 	{
@@ -727,8 +747,11 @@ CORE_API void appMD5Decode( DWORD* output, BYTE* input, INT len )
 //
 CORE_API void VARARGS appThrowf( const TCHAR* Fmt, ... )
 {
+	// The arguments can point into the last message, when it is thrown again.
 	static TCHAR TempStr[4096];
-	GET_VARARGS(TempStr,ARRAY_COUNT(TempStr),Fmt);
+	TCHAR NewStr[4096];
+	GET_VARARGS(NewStr,ARRAY_COUNT(NewStr),Fmt);
+	appStrcpy( TempStr, NewStr );
 	// Echo the reason to stdout first, as "[appThrowf] <reason>", so a throw that nothing catches still names
 	// its cause.
 	printf("[appThrowf] %s\n", TempStr);
@@ -1414,20 +1437,20 @@ CORE_API const TCHAR* Localize( const TCHAR* Section, const TCHAR* Key, const TC
 		appStrcpy( Result, Key );
 		return Result;
 	}
-	TCHAR Filename[256];
+	// The package and the language are names, not paths.
+	Package = appFileNameOnly( Package );
 	const TCHAR* Stem = Package;
 	UBOOL LookedOutside = 0;
-	LangExt = LangExt ? LangExt : UObject::GetLanguage();
+	LangExt = appFileNameOnly( LangExt ? LangExt : UObject::GetLanguage() );
 TryAgain:
-	appSprintf( Filename, TEXT("%s.%s"), Stem, LangExt );
-	if( !GConfig->GetString( Section, Key, Result, 1024, Filename ) )
+	if( !GConfig->GetString( Section, Key, Result, 1024, *(FString(Stem) + TEXT(".") + LangExt) ) )
 	{
 		// A package without its .int here may have it in a Paths folder.
 		if( !LookedOutside )
 		{
 			LookedOutside = 1;
 			const TCHAR* Found = appLocalizationStem( Package );
-			if( Found && appStrlen(Found) + appStrlen(LangExt) + 2 < ARRAY_COUNT(Filename) )
+			if( Found )
 			{
 				Stem = Found;
 				goto TryAgain;
@@ -1441,7 +1464,8 @@ TryAgain:
 		if( !Optional )
 		{
 			debugf( NAME_Localization, TEXT("No localization: %s.%s.%s (%s)"), Package, Section, Key, LangExt );
-			appSprintf( Result, TEXT("<?%s?%s.%s.%s?>"), LangExt, Package, Section, Key );
+			// Names from scripts can be longer than the result.
+			appStrncpy( Result, *FString::Printf( TEXT("<?%s?%s.%s.%s?>"), LangExt, Package, Section, Key ), 1024 );
 		}
 	}
 	return Result;
@@ -1486,6 +1510,154 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 	return LocalizeGeneral( appFromAnsi(Key), Package, LangExt );
 }
 #endif
+
+/*-----------------------------------------------------------------------------
+	Names from scripts and packages.
+-----------------------------------------------------------------------------*/
+
+//
+// The folders of the game come from the ini file alone: these settings stay as they are while the game runs. Mods such
+// as OldSkool move the saved games to another folder of the game, and may. The programs that a server starts for its
+// logs are its owner's choice: no script changes them on a player's computer, where that server may start later.
+//
+CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value )
+{
+	if( !GIsRunning || GIsEditor )
+		return 0;
+	if( GIsClient && (appStrnicmp( Key, TEXT("LocalBatcher"), 12 )==0 || appStrnicmp( Key, TEXT("WorldBatcher"), 12 )==0) )
+		return 1;
+	return
+		appStricmp( Section, TEXT("Core.System") )==0
+	&&	(	(appStrnicmp( Key, TEXT("SavePath"), 8 )==0 && (!appIsGamePath(Value) || appStrlen(Value)>200))
+		||	appStrnicmp( Key, TEXT("CachePath"), 9 )==0
+		||	appStrnicmp( Key, TEXT("CacheExt"),  8 )==0
+		||	appStrnicmp( Key, TEXT("Paths"),     5 )==0 );
+}
+
+//
+// The last part of a path: the name of the file alone.
+//
+CORE_API const TCHAR* appFileNameOnly( const TCHAR* Path )
+{
+	for( const TCHAR* c=Path; *c; c++ )
+		if( *c=='/' || *c=='\\' || *c==':' )
+			Path = c+1;
+	return Path;
+}
+
+//
+// The ini file for the name of a class's config or of an object: always one in the System folder.
+//
+CORE_API FString appConfigFileName( const TCHAR* Name )
+{
+	guard(appConfigFileName);
+	FString File = appFileNameOnly( Name );
+	if( File.InStr(TEXT("."))!=INDEX_NONE && File.Right(4)!=TEXT(".ini") )
+		File += TEXT(".ini");
+	return File;
+	unguard;
+}
+
+//
+// Whether a path stays in the folder of the game: it is relative to System and goes up only once, at its start.
+//
+CORE_API UBOOL appIsGamePath( const TCHAR* Path )
+{
+	guard(appIsGamePath);
+	// An ini gives a value in quotes back without them.
+	if( *Path=='/' || *Path=='\\' || appStrchr(Path,':') || appStrchr(Path,'"') )
+		return 0;
+	for( INT Part=0; ; Part++ )
+	{
+		// Windows ignores spaces and dots at the end of a name.
+		INT   Len=0, Dots=0;
+		UBOOL Others=0;
+		for( ; Path[Len] && Path[Len]!='/' && Path[Len]!='\\'; Len++ )
+		{
+			if( Path[Len]=='.' )
+				Dots++;
+			else if( Path[Len]!=' ' )
+				Others = 1;
+		}
+		if( Dots>1 && !Others && (Part || Len!=2) )
+			return 0;
+		if( !Path[Len] )
+			return 1;
+		Path += Len+1;
+	}
+	unguard;
+}
+
+//
+// The command line for a new start of the game. Of the options that name files, a log and an ini in the System folder
+// are kept. The options are looked for anywhere in a part, as Parse does.
+//
+CORE_API FString appRelaunchParms( const TCHAR* Parms )
+{
+	guard(appRelaunchParms);
+	FString Result;
+	while( *Parms )
+	{
+		// The next part. Quotes keep spaces together.
+		FString Part, Text;
+		UBOOL   Quoted = 0;
+		while( *Parms==' ' )
+			Parms++;
+		for( ; *Parms && (Quoted || *Parms!=' '); Parms++ )
+		{
+			TCHAR Char[2] = { (TCHARU)*Parms<' ' ? (TCHAR)' ' : *Parms, 0 };
+			Part += Char;
+			if( *Parms=='"' )
+				Quoted = !Quoted;
+			else
+				Text += Char;
+		}
+
+		static const TCHAR* Options[] = { TEXT("LOG="),  TEXT("INI="),  TEXT("USERINI="), TEXT("ABSLOG="), TEXT("READINI="), TEXT("EXEC="), TEXT("CDPATH="), TEXT("INPUTTEST=") };
+		static const TCHAR* Exts   [] = { TEXT(".log"), TEXT(".ini"), TEXT(".ini"),     NULL,            NULL,             NULL,          NULL,            NULL               };
+		UBOOL Allowed = Part.Len()!=0;
+		for( INT i=0; i<ARRAY_COUNT(Options) && Allowed; i++ )
+		{
+			// With its quotes and without: which of them the new process sees depends on the system.
+			for( INT Raw=0; Raw<2; Raw++ )
+			{
+				for( const TCHAR* Found=appStrfind(Raw ? *Part : *Text,Options[i]); Found && Allowed; Found=appStrfind(Found+1,Options[i]) )
+				{
+					// Quotes around the value, or around the whole part.
+					FString Value = Found + appStrlen(Options[i]);
+					if( Raw && Value.Len()>1 && Value.Left(1)==TEXT("\"") && Value.Right(1)==TEXT("\"") )
+						Value = Value.Mid( 1, Value.Len()-2 );
+					else if( Raw && Part.Left(1)==TEXT("\"") && Value.Right(1)==TEXT("\"") )
+						Value = Value.Left( Value.Len()-1 );
+					Allowed = Exts[i] && Value.Right(4)==Exts[i];
+					for( const TCHAR* c=*Value; *c && Allowed; c++ )
+						Allowed = appIsAlnum(*c) || *c=='_' || *c=='-' || *c=='.';
+				}
+			}
+		}
+		if( Allowed )
+			Result += (Result.Len() ? FString(TEXT(" ")) : FString()) + Part;
+		else if( Part.Len() )
+			debugf( NAME_Warning, TEXT("Relaunch: %s is not allowed"), *Part );
+	}
+	return Result;
+	unguard;
+}
+
+//
+// Whether an address is one for a web browser: http or https.
+//
+CORE_API UBOOL appIsBrowserURL( const TCHAR* URL )
+{
+	guard(appIsBrowserURL);
+	for( const TCHAR* c=URL; *c; c++ )
+		if( (TCHARU)*c<=' ' || *c=='"' || *c=='<' || *c=='>' || *c=='|' || *c=='`' )
+			return 0;
+	return
+		appStrnicmp( URL, TEXT("http://"),  7 )==0
+	||	appStrnicmp( URL, TEXT("https://"), 8 )==0;
+	unguard;
+}
 
 /*-----------------------------------------------------------------------------
 	High level file functions.
@@ -1685,6 +1857,14 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
 	guard(appFindPackageFile);
 	TCHAR Temp[256];
 
+	// Callers' results hold as many characters as Temp.
+	if( appStrlen(In)>=ARRAY_COUNT(Temp) )
+		return 0;
+
+	// Only from this computer while the game runs.
+	if( GIsRunning && !GIsEditor && (In[0]=='/' || In[0]=='\\') && (In[1]=='/' || In[1]=='\\') )
+		return 0;
+
 	// Don't return it if it's a library.
 	if( appStrlen(In)>appStrlen(DLLEXT) && appStricmp( In + appStrlen(In)-appStrlen(DLLEXT), DLLEXT )==0 )
 		return 0;
@@ -1730,6 +1910,9 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
 				appStrncat( Temp, PATH_SEPARATOR, 256 );
 				Ext = *GSys->CacheExt;
 			}
+			// The result has room for as many characters as Temp.
+			if( appStrlen(Temp)+Max(appStrlen(In),32)+appStrlen(UObject::GetLanguage())+(Ext ? appStrlen(Ext) : 0)+2>=ARRAY_COUNT(Temp) )
+				continue;
 			for( INT j=0; j<International+1; j++ )
 			{
 				appStrncpy( Out, Temp, 256 );

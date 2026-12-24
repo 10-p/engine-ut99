@@ -263,12 +263,15 @@ int main( int argc, char* argv[] )
 					GIsServer = Default->IsServer;
 					GIsEditor = Default->IsEditor;
 					GLazyLoad = Default->LazyLoad;
+					// A server collects garbage with every map while Main runs, and nothing else holds the commandlet.
 					UCommandlet* Commandlet = ConstructObject<UCommandlet>( Class );
+					Commandlet->AddToRoot();
 					Commandlet->InitExecution();
 					Commandlet->ParseParms( appCmdLine() );
 					Commandlet->Main( appCmdLine() );
 					if( Commandlet->ShowErrorCount )
 						GWarn->Logf( TEXT("Success - 0 error(s), %i warnings"), Warn.WarningCount );
+					Commandlet->RemoveFromRoot();
 					if( Default->LogToStdout )
 					{
 						Warn.AuxOut = NULL;

@@ -16,6 +16,7 @@ class UStruct;
 enum {MAX_STRING_CONST_SIZE		= 256               };
 enum {MAX_CONST_SIZE			= 16 *sizeof(TCHAR) };
 enum {MAX_FUNC_PARMS			= 16                };
+enum {MAX_SCRIPT_BUFFER		= 1024              };	// Room for a value that nobody wants.
 
 //
 // UnrealScript intrinsic return value declaration.
@@ -186,6 +187,15 @@ enum EPollSlowFuncs
 	EPOLL_FinishInterpolation = 302,
 };
 
+// Whether a native function is one that waits: not for code to call, but the state that an actor is in. Those from 501 on
+// are the pawns' (UnPawn.cpp).
+enum {FIRST_PAWN_POLL=501};
+inline UBOOL IsPollFunction( INT iNative )
+{
+	return	iNative==EPOLL_Sleep || iNative==EPOLL_FinishAnim || iNative==EPOLL_FinishInterpolation
+		||	(iNative>=FIRST_PAWN_POLL && iNative<=511 && (iNative & 1)) || iNative==528;
+}
+
 /*-----------------------------------------------------------------------------
 	Execution stack helpers.
 -----------------------------------------------------------------------------*/
@@ -211,6 +221,8 @@ struct CORE_API FFrame : public FOutputDevice
 	void Serialize( const TCHAR* V, enum EName Event );
 	INT ReadInt();
 	UObject* ReadObject();
+	void SkipParms();
+	INT GetParmsSize();
 	FLOAT ReadFloat();
 	INT ReadWord();
 	FName ReadName();
@@ -227,6 +239,13 @@ struct CORE_API FStateFrame : public FFrame
 	UState* StateNode;
 	QWORD   ProbeMask;
 	INT     LatentAction;
+
+	// State code that runs now. A GotoState in the middle of one of its statements lets the statement end first:
+	// the place in the new state waits in PendingNode and PendingCode.
+	static UObject* Executor;
+	static UStruct* PendingNode;
+	static BYTE*    PendingCode;
+	static UBOOL    IsPending;
 
 	// Functions.
 	FStateFrame( UObject* InObject );

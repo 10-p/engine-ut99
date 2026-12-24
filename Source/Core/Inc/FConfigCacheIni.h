@@ -69,14 +69,6 @@ public:
 		}
 		unguard;
 	}
-	// A setting's name or value ends at its first line break: what follows would be read back as other settings.
-	static INT LineLen( const TCHAR* Str )
-	{
-		INT Len = 0;
-		while( Str[Len] && Str[Len]!='\r' && Str[Len]!='\n' )
-			Len++;
-		return Len;
-	}
 	UBOOL Write( const TCHAR* Filename )
 	{
 		guard(FConfigFile::Write);
@@ -86,16 +78,34 @@ public:
 		FString Text;
 		for( TIterator It(*this); It; ++It )
 		{
-			// (a section named over two lines would be read back as another one)
-			if( (*It.Key())[LineLen(*It.Key())] )
+			// A section named over two lines would be read back as another one.
+			if( It.Key().InStr(TEXT("\n"))!=INDEX_NONE || It.Key().InStr(TEXT("\r"))!=INDEX_NONE )
 				continue;
-			Text += FString::Printf( TEXT("[%s]\r\n"), *It.Key() );
+			Text += TEXT("[");
+			Text += It.Key();
+			Text += TEXT("]\r\n");
 			for( FConfigSection::TIterator It2(It.Value()); It2; ++It2 )
-				Text += FString::Printf( TEXT("%.*s=%.*s\r\n"), LineLen(*It2.Key()), *It2.Key(), LineLen(*It2.Value()), *It2.Value() );
-			Text += FString::Printf( TEXT("\r\n") );
+			{
+				// Of any length.
+				Text += OneLine( It2.Key() );
+				Text += TEXT("=");
+				Text += OneLine( It2.Value() );
+				Text += TEXT("\r\n");
+			}
+			Text += TEXT("\r\n");
 		}
 		return appSaveStringToFile( Text, Filename );
 		unguard;
+	}
+private:
+	// A section and a setting are one line each.
+	static FString OneLine( const FString& Text )
+	{
+		FString Line = Text;
+		for( TCHAR* c=const_cast<TCHAR*>(*Line); *c; c++ )
+			if( *c=='\r' || *c=='\n' )
+				*c = ' ';
+		return Line;
 	}
 };
 
@@ -217,6 +227,8 @@ public:
 	void SetString( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value, const TCHAR* Filename )
 	{
 		guard(FConfigCacheIni::SetString);
+		if( appIsProtectedSetting( Section, Key, Value ) )
+			return;
 		FConfigFile* File = Find( Filename, 1 );
 		FConfigSection* Sec  = File->Find( Section );
 		if( !Sec )

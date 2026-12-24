@@ -124,7 +124,7 @@ void UScriptedTexture::Destroy()
 	guard(UScriptedTexture::Destroy);
 	delete PaletteMap;
 	if( LocalSourceBitmap )
-		delete LocalSourceBitmap;
+		delete[] LocalSourceBitmap;
 
 	Super::Destroy();
 	
@@ -146,6 +146,7 @@ void UScriptedTexture::PostLoad()
 	guard(UScriptedTexture::PostLoad);
 
 	UTexture::PostLoad();
+	CheckDrawn( 1, MAX_TEXTURE_SIZE );
 
 	if(SourceTexture)
 	{
@@ -156,12 +157,16 @@ void UScriptedTexture::PostLoad()
 		SourceTexture->Lock( Info, LocalTime, 0, NULL );
 		SourceTexture->Unlock( Info );
 
-		if( LocalSourceBitmap ) delete LocalSourceBitmap;
+		if( LocalSourceBitmap ) delete[] LocalSourceBitmap;
+		LocalSourceBitmap = NULL;
+		if( !SourceTexture->HasTexels() )
+			return;
 		LocalSourceBitmap = new BYTE[ USize * VSize ]; 
 
 		guard(CalcScaler);
-		UScaler = UBits - SourceTexture->UBits;
-		VScaler = VBits - SourceTexture->VBits;
+		// The source is enlarged to this size; of a larger one, what fits is taken.
+		UScaler = Max( UBits - SourceTexture->UBits, 0 );
+		VScaler = Max( VBits - SourceTexture->VBits, 0 );
 		unguard;
 
 		guard(CopyPalette);
@@ -219,6 +224,8 @@ void inline UScriptedTexture::DrawTile( FLOAT X, FLOAT Y, FLOAT XL, FLOAT YL, FL
 	BYTE* SourceBitmap = Info->Mips[0]->DataPtr;
 	BYTE* DestBitmap = &Mips(0).DataArray(0);
 
+	if( Info->Format!=TEXF_P8 || !SourceBitmap )
+		return;
 	if( X+XL < 0 || Y+YL < 0 || X > USize || Y > VSize)
 		return;
 
@@ -246,8 +253,8 @@ void inline UScriptedTexture::DrawTile( FLOAT X, FLOAT Y, FLOAT XL, FLOAT YL, FL
 	V += ((FLOAT)DY1 - Y) * (VL/YL);
 	INT DY2 = Min( appRound(YL+Y), VSize-1 );
 
-	DWORD SrcUMask = Tex->USize-1; // Can assume power-of-two texture sizes.
-	DWORD SrcVMask = Tex->VSize-1;
+	DWORD SrcUMask = Info->USize-1; // Can assume power-of-two texture sizes.
+	DWORD SrcVMask = Info->VSize-1;
 
 	INT DestBase = DY1 * USize;     
 
@@ -264,7 +271,7 @@ void inline UScriptedTexture::DrawTile( FLOAT X, FLOAT Y, FLOAT XL, FLOAT YL, FL
 		for( INT DY=DY1; DY < DY2; DY++)
 		{
 			INT XFixStart = FixU;
-			INT SrcYIndex = (SrcVMask & ((YFixStart+=YFixStep) >> 19)) * Tex->USize;
+			INT SrcYIndex = (SrcVMask & ((YFixStart+=YFixStep) >> 19)) * Info->USize;
 			for( INT DX=DX1; DX < DX2; DX++)
 			{			       
 				if( SourceBitmap[ SrcYIndex + (SrcUMask & ((XFixStart+=XFixStep) >> 19)) ] !=0 )
@@ -281,7 +288,7 @@ void inline UScriptedTexture::DrawTile( FLOAT X, FLOAT Y, FLOAT XL, FLOAT YL, FL
 		for( INT DY=DY1; DY < DY2; DY++ )
 		{
 			INT XFixStart = FixU;
-			INT SrcYIndex = (SrcVMask & ((YFixStart+=YFixStep) >> 19)) * Tex->USize;
+			INT SrcYIndex = (SrcVMask & ((YFixStart+=YFixStep) >> 19)) * Info->USize;
 			for( INT DX=DX1; DX < DX2; DX++ )
 			{			       
 				DestBitmap[ DestBase + DX ] = (*PalMap)(SourceBitmap[ SrcYIndex + (SrcUMask & ((XFixStart+=XFixStep) >> 19)) ]);
@@ -295,7 +302,7 @@ void inline UScriptedTexture::DrawTile( FLOAT X, FLOAT Y, FLOAT XL, FLOAT YL, FL
 		for( INT DY=DY1; DY < DY2; DY++ )
 		{
 			INT XFixStart = FixU;
-			INT SrcYIndex = (SrcVMask & ((YFixStart+=YFixStep) >> 19)) * Tex->USize;
+			INT SrcYIndex = (SrcVMask & ((YFixStart+=YFixStep) >> 19)) * Info->USize;
 			for( INT DX=DX1; DX < DX2; DX++ )
 			{			       
 				INT SourcePix = SourceBitmap[ SrcYIndex + (SrcUMask & ((XFixStart+=XFixStep) >> 19)) ];
@@ -356,7 +363,8 @@ void UScriptedTexture::execReplaceTexture( FFrame& Stack, RESULT_DECL )
 	T->Lock( Info, LocalTime, 0, NULL );
 	BYTE* SourceBitmap = Info.Mips[0]->DataPtr;
 	BYTE* DestBitmap = &Mips(0).DataArray(0);
-	appMemcpy(DestBitmap, SourceBitmap, USize*VSize);
+	if( Info.Format==TEXF_P8 && Info.USize==USize && Info.VSize==VSize && SourceBitmap )
+		appMemcpy(DestBitmap, SourceBitmap, USize*VSize);
 	T->Unlock( Info );
 	
 	unguardexec;
