@@ -178,28 +178,16 @@ system and the network transport at run time.
   display changes to the mode nearest `FullscreenViewportX/Y`, and `SetRes` changes the mode and keeps its size there.
   Leaving fullscreen gives the window back its size. The web and Android builds do not read the key. A new size or
   renderer that script asks for while a frame is drawn waits for the next tick; `GetCurrentRes` already gives that size.
-- **Playing on a server.** `appServerScript()` is true while the level comes from a remote server, and on a client from
-  the first package opened that a server sent (a `.uxx` or `.tmp` file, by any path) until the game exits. Script then
-  writes no stat log, starts no program (`RELAUNCH` and the commandlets included), opens outside addresses only as http
-  and https (`<address> is not an address for a web browser`), records demos only by a plain file name, plays demos and
-  runs `EXEC` files only from the game's folders (`<file> is outside of the game's folders`), reads localized texts and
-  UWeb pages from no other place, has its settings only in plain ini names in `System`, and leaves `[Engine.StatLog]`,
-  `[Core.System]` and the log batchers' settings as they are. A server's level is never saved. Servers, local games and
-  what the player installed are not limited, nor is a client that has only met installed packages once it has left.
-- **For every script.** The `set` command never changes `[Core.System]` and `[Engine.StatLog]` (they are edited in the ini:
-  `<property> can only be changed in the ini file`), and no key or alias runs `RELAUNCH`: a binding outlives the server
-  whose script saved it. A setting is one line of its ini: a line break in it becomes a space. A stat log writes only to a
-  file it has opened itself in this run. A server's status queries (`UdpLink`) read no property with `Password` in its name.
-- **Packages are checked once, when they load.** A header or tables that do not fit the file refuse the package, as a
-  missing one is refused. Script code must run from statement to statement up to its end, and every reference must be of
-  the kind its place takes: else the load ends with `<object> is damaged: …`. Counts and indices of levels, models, meshes,
-  textures, fonts and sounds over their limits are cut, left out or repaired with a warning that names the object. A name
-  longer than 63 characters is cut.
-- **New connections.** A server on UDP takes 60 new connections per address and minute, then ignores that address until
-  the minute is over: `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (0 or no key is 60, a negative value no limit).
-- **A player's calls.** `ServerReStartGame` starts the map again only once the match has ended for that player (the pawn
-  is in its `GameEnded` state), and `ShowPath` makes one path marker a second per player. A call at another time is
-  ignored (`DevNet` in the log).
+- **Script on a client.** On a remote server, and until the game exits once a package came from one, script has no
+  `RELAUNCH`, commandlets, stat logs and UWeb pages, saves settings to plain ini names in `System`, and gives `DEMOREC` a
+  file name without a folder. A server, a local game and installed packages are not limited (`appServerScript()`).
+- **`set` and `RELAUNCH`.** `[Core.System]` and `[Engine.StatLog]` are edited in the ini, not with `set`. `RELAUNCH` is
+  typed or called by script, not bound to a key.
+- **New connections.** `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute`: how many one address may open on a server in a minute
+  (0 or no key is 60, a negative value no limit).
+- **A player's calls.** `ServerReStartGame` works once the match has ended, `ShowPath` once a second.
+- **Limits for content.** Names of 63 characters, polygons of 16 vertices, 64 zones, 16 textures on a mesh, textures of
+  8192 x 8192, fire and water textures from 8 x 8 to 256 x 256; the log names what is over.
 - **Settings from outside.** `-ini:<File>:[<Section>]:<Key>=<Value>` (`User`/`System` name the user and system inis)
   sets any config key right after the config cache loads, and the value is written into the ini.
 - **Frame cap.** `[Engine.Engine] FrameRateCap` (120; 0 or less is uncapped) when the engine sets no max tick rate;

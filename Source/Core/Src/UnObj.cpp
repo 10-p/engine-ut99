@@ -4007,7 +4007,6 @@ void UCommandlet::execMain( FFrame& Stack, RESULT_DECL )
 
 	P_GET_STR(Parms);
 	P_FINISH;
-	// The tools of ucc read and write files that their parameters name: not for a server's script.
 	if( appServerScript() )
 	{
 		Stack.Logf( NAME_ScriptWarning, TEXT("%s runs in ucc only"), GetClass()->GetName() );

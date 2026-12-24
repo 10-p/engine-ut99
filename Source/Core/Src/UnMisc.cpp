@@ -1443,7 +1443,6 @@ CORE_API const TCHAR* Localize( const TCHAR* Section, const TCHAR* Key, const TC
 	LangExt = LangExt ? LangExt : UObject::GetLanguage();
 	if( appServerScript() )
 	{
-		// The package and the language are names, not paths.
 		Package = appFileNameOnly( Package );
 		LangExt = appFileNameOnly( LangExt );
 	}
@@ -1523,8 +1522,7 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 -----------------------------------------------------------------------------*/
 
 //
-// Whether a server's script leaves a setting as it is: the folders of the game, and the programs that a server of the player's
-// own would start for its logs.
+// Whether a setting stays as it is for the script that runs.
 //
 CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key )
 {
@@ -1548,7 +1546,7 @@ CORE_API const TCHAR* appFileNameOnly( const TCHAR* Path )
 }
 
 //
-// The ini file for the name of a class's config or of an object. A server's script has them in the System folder only.
+// The ini file for the name of a class's config or of an object.
 //
 CORE_API FString appConfigFileName( const TCHAR* Name )
 {
@@ -1884,7 +1882,6 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out, INT Ex
 	if( appStrlen(In)>=ARRAY_COUNT(Temp) )
 		return 0;
 
-	// A server's script gets packages from this computer only.
 	if( appServerScript() && (In[0]=='/' || In[0]=='\\') && (In[1]=='/' || In[1]=='\\') )
 		return 0;
 

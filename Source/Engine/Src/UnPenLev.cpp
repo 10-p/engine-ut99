@@ -144,7 +144,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 		Parse( Text, TEXT("PKG="), PackageName, ARRAY_COUNT(PackageName) );
 		// A v436 server also sends the package's bare file name.
 		Parse( Text, TEXT("FNAME="), Info.URL );
-		Info.Parent = CreatePackage( NULL, appFileNameOnly(PackageName) );	// a name, not a path
+		Info.Parent = CreatePackage( NULL, appFileNameOnly(PackageName) );
 	}
 	else if( ParseCommand( &Text, TEXT("DLMGR") ) )
 	{
@@ -152,7 +152,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 		// next offer (or the built-in channel download) is used instead.
 		INT i = Connection->DownloadInfo.AddZeroed();
 		Parse( Text, TEXT("CLASS="), Connection->DownloadInfo(i).ClassName );
-		Connection->DownloadInfo(i).ClassName = FString( appFileNameOnly( *Connection->DownloadInfo(i).ClassName ) );	// of a package, by its name
+		Connection->DownloadInfo(i).ClassName = FString( appFileNameOnly( *Connection->DownloadInfo(i).ClassName ) );
 		Parse( Text, TEXT("PARAMS="), Connection->DownloadInfo(i).Params );
 		ParseUBOOL( Text, TEXT("COMPRESSION="), Connection->DownloadInfo(i).Compression );
 		Connection->DownloadInfo(i).Class = StaticLoadClass( UDownload::StaticClass(), NULL, *Connection->DownloadInfo(i).ClassName, NULL, LOAD_NoWarn|LOAD_Quiet, NULL );
@@ -213,7 +213,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 
 		// Parse welcome message.
 		Parse( Text, TEXT("LEVEL="), URL.Map );
-		URL.Map = FString( appFileNameOnly( *URL.Map ) );	// of a package
+		URL.Map = FString( appFileNameOnly( *URL.Map ) );
 		ParseUBOOL( Text, TEXT("LONE="), LonePlayer );
 		Parse( Text, TEXT("CHALLENGE="), Connection->Challenge );
 
