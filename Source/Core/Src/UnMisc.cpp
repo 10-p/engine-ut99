@@ -1506,11 +1506,6 @@ CORE_API const TCHAR* Localize( const TCHAR* Section, const TCHAR* Key, const TC
 		return Result;
 	}
 	LangExt = LangExt ? LangExt : UObject::GetLanguage();
-	if( appServerScript() )
-	{
-		Package = appFileNameOnly( Package );
-		LangExt = appFileNameOnly( LangExt );
-	}
 	const TCHAR* Stem = Package;
 	UBOOL LookedOutside = 0;
 TryAgain:
@@ -1587,22 +1582,52 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 -----------------------------------------------------------------------------*/
 
 //
-// Whether a setting stays as it is for the script that runs.
+// Whether a setting names a folder of the game or a program for the logs.
 //
-CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key )
+CORE_API UBOOL appIsFolderSetting( const TCHAR* Section, const TCHAR* Key )
+{
+	return
+		appStricmp( Section, TEXT("Core.System") )==0
+	||	appStricmp( Section, TEXT("Engine.StatLog") )==0
+	||	appStrnicmp( Key, TEXT("LocalBatcher"), 12 )==0
+	||	appStrnicmp( Key, TEXT("WorldBatcher"), 12 )==0
+	||	appStricmp( Key, TEXT("CdPath") )==0;
+}
+
+//
+// The system and the user ini that the game runs with.
+//
+static TCHAR GGameInis[2][256] = { TEXT(""), TEXT("") };
+
+//
+// Whether an ini file is one to start the game with: one that it runs with, or a mod's complete one.
+//
+static UBOOL IsGameIni( const TCHAR* Filename, UBOOL IsUser )
+{
+	guard(IsGameIni);
+	if( appStricmp( Filename, GGameInis[IsUser] )==0 )
+		return 1;
+	if( appStricmp( Filename, TEXT("Default.ini") )==0 || appStricmp( Filename, TEXT("DefUser.ini") )==0 || GFileManager->FileSize( Filename )<=0 )
+		return 0;
+	return GConfig->GetSectionPrivate( IsUser ? TEXT("Engine.Input") : TEXT("Core.System"), 0, 1, Filename )!=NULL;
+	unguard;
+}
+
+//
+// Whether a setting stays as it is for the script that runs. Keys are saved in the game's own user ini.
+//
+CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Filename )
 {
 	guard(appIsProtectedSetting);
-	static const TCHAR* const Sections[] = { TEXT("Core.System"), TEXT("Engine.StatLog"), TEXT("UWeb."), TEXT("UTServerAdmin.") };
-	static const TCHAR* const Keys    [] = { TEXT("LocalBatcher"), TEXT("WorldBatcher"), TEXT("CdPath"), TEXT("AdminPassword"), TEXT("ServerActors"), TEXT("ServerPackages"), TEXT("ProxyServer") };
-	if( !appServerCommand() )
+	if( !appServerScript() )
 		return 0;
-	for( INT i=0; i<ARRAY_COUNT(Sections); i++ )
-		if( appStrnicmp( Section, Sections[i], appStrlen(Sections[i]) )==0 )
-			return 1;
-	for( INT i=0; i<ARRAY_COUNT(Keys); i++ )
-		if( appStrnicmp( Key, Keys[i], appStrlen(Keys[i]) )==0 )
-			return 1;
-	return 0;
+	return
+		appIsFolderSetting( Section, Key )
+	||	(	Filename
+		&&	appStricmp( Section, TEXT("Engine.Input") )==0
+		&&	appStricmp( Filename, TEXT("User") )!=0
+		&&	appStricmp( Filename, TEXT("User.ini") )!=0
+		&&	appStricmp( Filename, GGameInis[1] )!=0 );
 	unguard;
 }
 
@@ -1633,35 +1658,6 @@ CORE_API FString appConfigFileName( const TCHAR* Name )
 }
 
 //
-// Whether a path is in the game's folder: relative to System, and up once at most.
-//
-CORE_API UBOOL appIsGamePath( const TCHAR* Path )
-{
-	guard(appIsGamePath);
-	if( *Path=='/' || *Path=='\\' || appStrchr(Path,':') || appStrchr(Path,'"') )
-		return 0;
-	for( INT Part=0; ; Part++ )
-	{
-		// Windows ignores spaces and dots at the end of a name.
-		INT   Len=0, Dots=0;
-		UBOOL Others=0;
-		for( ; Path[Len] && Path[Len]!='/' && Path[Len]!='\\'; Len++ )
-		{
-			if( Path[Len]=='.' )
-				Dots++;
-			else if( Path[Len]!=' ' )
-				Others = 1;
-		}
-		if( Dots>1 && !Others && (Part || Len!=2) )
-			return 0;
-		if( !Path[Len] )
-			return 1;
-		Path += Len+1;
-	}
-	unguard;
-}
-
-//
 // The command line for a new start of the game. The options are looked for anywhere in a part, as Parse does.
 //
 CORE_API FString appRelaunchParms( const TCHAR* Parms )
@@ -1685,7 +1681,7 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 				Text += Char;
 		}
 
-		static const TCHAR* Options[] = { TEXT("LOG="), TEXT("INI="), TEXT("USERINI="), TEXT("ABSLOG="), TEXT("READINI="), TEXT("EXEC="), TEXT("CDPATH="), TEXT("INPUTTEST="), TEXT("INI:"), TEXT("ALLADMIN") };
+		static const TCHAR* Options[] = { TEXT("LOG="), TEXT("INI="), TEXT("USERINI="), TEXT("ABSLOG="), TEXT("READINI="), TEXT("EXEC="), TEXT("CDPATH="), TEXT("INPUTTEST="), TEXT("CONSOLECOMMAND="), TEXT("INI:"), TEXT("ALLADMIN") };
 		static const TCHAR* Exts   [] = { TEXT(".log"), TEXT(".ini"), TEXT(".ini") };
 		UBOOL Allowed = Part.Len()!=0;
 		for( INT i=0; i<ARRAY_COUNT(Options) && Allowed; i++ )
@@ -1704,6 +1700,8 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 					Allowed = i<ARRAY_COUNT(Exts) && Value.Right(4)==Exts[i];
 					for( const TCHAR* c=*Value; *c && Allowed; c++ )
 						Allowed = appIsAlnum(*c) || *c=='_' || *c=='-' || *c=='.';
+					if( Allowed && i )
+						Allowed = IsGameIni( *Value, i==2 || (Found-(Raw ? *Part : *Text)>=4 && appStrnicmp( Found-4, TEXT("USER"), 4 )==0) );
 				}
 			}
 		}
@@ -1717,7 +1715,7 @@ CORE_API FString appRelaunchParms( const TCHAR* Parms )
 }
 
 //
-// Whether an address is one for a web browser: http or https.
+// Whether an address is one for a web browser or a mail program.
 //
 CORE_API UBOOL appIsBrowserURL( const TCHAR* URL )
 {
@@ -1727,7 +1725,9 @@ CORE_API UBOOL appIsBrowserURL( const TCHAR* URL )
 			return 0;
 	return
 		appStrnicmp( URL, TEXT("http://"),  7 )==0
-	||	appStrnicmp( URL, TEXT("https://"), 8 )==0;
+	||	appStrnicmp( URL, TEXT("https://"), 8 )==0
+	||	appStrnicmp( URL, TEXT("ftp://"),   6 )==0
+	||	appStrnicmp( URL, TEXT("mailto:"),  7 )==0;
 	unguard;
 }
 
@@ -2008,9 +2008,6 @@ UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out, INT Ex
 	if( appStrlen(In)>=ARRAY_COUNT(Temp) )
 		return 0;
 
-	if( !GIsEditor && (In[0]=='/' || In[0]=='\\') && (In[1]=='/' || In[1]=='\\') )
-		return 0;
-
 	// Don't return it if it's a library.
 	if( appStrlen(In)>appStrlen(DLLEXT) && appStricmp( In + appStrlen(In)-appStrlen(DLLEXT), DLLEXT )==0 )
 		return 0;
@@ -2263,6 +2260,8 @@ CORE_API void appInit( const TCHAR* InPackage, const TCHAR* InCmdLine, FMalloc* 
  	// Init config.
 	GConfig = ConfigFactory();
 	GConfig->Init( GIni, GUserIni, RequireConfig );
+	appStrcpy( GGameInis[0], GIni );
+	appStrcpy( GGameInis[1], GUserIni );
 	appMarkConfigVersion( GIni );
 	appMarkConfigVersion( GUserIni );
 	appApplyIniOverrides();

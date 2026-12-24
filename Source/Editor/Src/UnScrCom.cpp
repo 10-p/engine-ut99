@@ -4700,7 +4700,7 @@ void FScriptCompiler::CompileCommand( FToken& Token, UBOOL& NeedSemicolon )
 		if     ( Nest[iNest].NestType == NEST_Loop    ) EmitAddressToFixupLater( &Nest[iNest], FIXUP_LoopEnd,     NAME_None );
 		else if( Nest[iNest].NestType == NEST_For     ) EmitAddressToFixupLater( &Nest[iNest], FIXUP_ForEnd,      NAME_None );
 		else if( Nest[iNest].NestType == NEST_ForEach ) EmitAddressToFixupLater( &Nest[iNest], FIXUP_IteratorEnd, NAME_None );
-		else                                            EmitAddressToFixupLater( &Nest[iNest], FIXUP_SwitchEnd,   NAME_None );
+		else                                            EmitAddressToFixupLater(TopNest,FIXUP_SwitchEnd,NAME_None);
 
 		unguard;
 	}

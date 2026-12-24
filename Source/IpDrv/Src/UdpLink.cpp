@@ -202,6 +202,66 @@ void AUdpLink::execSendBinary( FFrame& Stack, RESULT_DECL )
 }
 
 //
+// How many answers a server's query port gives: per address 8 at once and then one a second, in all 100 a second.
+//
+struct FQueryLimit
+{
+	enum {MAX_ADDRESSES=256, ADDRESS_ANSWERS=8, SERVER_ANSWERS=100};
+	struct FAnswers
+	{
+		DWORD	Addr;
+		DOUBLE	Left, Time;
+		void Refill( DOUBLE Now, DOUBLE Rate, DOUBLE Most )
+		{
+			Left = Min( Left+(Now-Time)*Rate, Most );
+			Time = Now;
+		}
+	};
+	FAnswers Addresses[MAX_ADDRESSES], Server;
+	INT Num;
+	UBOOL Allow( DWORD Addr )
+	{
+		guard(FQueryLimit::Allow);
+		const DOUBLE Now = appSeconds();
+		INT i, Oldest=0;
+		for( i=0; i<Num && Addresses[i].Addr!=Addr; i++ )
+			if( Addresses[i].Time<Addresses[Oldest].Time )
+				Oldest = i;
+		if( i==Num )
+		{
+			// A new address, in the place of the one that asked the longest ago.
+			i = Num<MAX_ADDRESSES ? Num++ : Oldest;
+			Addresses[i].Addr = Addr;
+			Addresses[i].Left = ADDRESS_ANSWERS;
+			Addresses[i].Time = Now;
+		}
+		Addresses[i].Refill( Now, 1.0, ADDRESS_ANSWERS );
+		Server.Refill( Now, SERVER_ANSWERS, SERVER_ANSWERS );
+		if( Addresses[i].Left<1.0 || Server.Left<1.0 )
+			return 0;
+		Addresses[i].Left -= 1.0;
+		Server.Left       -= 1.0;
+		return 1;
+		unguard;
+	}
+};
+static FQueryLimit GQueryLimit;
+
+//
+// Whether a link is the one that answers a server's status queries.
+//
+static UBOOL IsQueryLink( AUdpLink* Link )
+{
+	guardSlow(IsQueryLink);
+	static const FName QueryName( TEXT("UdpServerQuery") );
+	for( UClass* Class=Link->GetClass(); Class; Class=Class->GetSuperClass() )
+		if( Class->GetFName()==QueryName )
+			return 1;
+	return 0;
+	unguardSlow;
+}
+
+//
 // Time passes...
 //
 UBOOL AUdpLink::Tick( FLOAT DeltaTime, enum ELevelTick TickType )
@@ -250,8 +310,18 @@ UBOOL AUdpLink::Tick( FLOAT DeltaTime, enum ELevelTick TickType )
 			BYTE Buffer[MAXRECVDATASIZE];
 			sockaddr_in FromAddr;
 			socklen_t FromSize = sizeof(FromAddr);
-			INT Count = recvfrom( GetSocket(), (char*)Buffer, ARRAY_COUNT(Buffer)-1, 0, (sockaddr*)&FromAddr, &FromSize );
-			if( Count!=SOCKET_ERROR )
+			INT Count;
+			const UBOOL IsLimited = IsQueryLink( this );
+
+			// One packet a tick. Queries over the limit are passed over.
+			INT Passed = 0;
+			do
+			{
+				FromSize = sizeof(FromAddr);
+				Count    = recvfrom( GetSocket(), (char*)Buffer, ARRAY_COUNT(Buffer)-1, 0, (sockaddr*)&FromAddr, &FromSize );
+			}
+			while( Count!=SOCKET_ERROR && IsLimited && !GQueryLimit.Allow( ntohl(FromAddr.sin_addr.s_addr) ) && ++Passed<1000 );
+			if( Count!=SOCKET_ERROR && Passed<1000 )
 			{
 				FIpAddr Addr;
 				Addr.Addr = ntohl( FromAddr.sin_addr.s_addr );

@@ -596,25 +596,6 @@ void UGameEngine::FixUpLevel()
 }
 
 //
-// End the network game and the demo of a level that is left. Only call this from outside its drivers' ticks.
-//
-static void ShutDownDrivers( ULevel* Level )
-{
-	guard(ShutDownDrivers);
-	if( Level->NetDriver )
-	{
-		delete Level->NetDriver;
-		Level->NetDriver = NULL;
-	}
-	if( Level->DemoRecDriver )
-	{
-		delete Level->DemoRecDriver;
-		Level->DemoRecDriver = NULL;
-	}
-	unguard;
-}
-
-//
 // Match Viewports to actors.
 //
 static void MatchViewportsToActors( UClient* Client, ULevel* Level, const FURL& URL )
@@ -699,17 +680,11 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 			ResetLoaders( GLevel->GetOuter(), 1, 0 );
 		}
 		NotifyLevelChange();
-		ULevel* OldLevel = GLevel;
 		GLevel = GEntry;
 		GIsRemoteClient = 0;
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
 		check(Client && Client->Viewports.Num());
 		MatchViewportsToActors( Client, GLevel, URL );
-
-		// The old level stays until the next garbage collection, but its connections and demo end now that no
-		// viewport looks through its pawns.
-		if( OldLevel && OldLevel!=GEntry )
-			ShutDownDrivers( OldLevel );
 		if( Audio )
 			Audio->SetViewport( Audio->GetViewport() );
 		//CollectGarbage( RF_Native ); // Causes texture corruption unless you flush.
@@ -819,11 +794,11 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// External URL.
 		guard(ExternalURL);
-		if( appIsBrowserURL( *URL.String() ) )
+		if( !appServerScript() || appIsBrowserURL( *URL.String() ) )
 			appLaunchURL( *URL.String(), TEXT(""), &Error );
 		else
 		{
-			Error = FString::Printf( TEXT("%s is not an address for a web browser"), *URL.String() );
+			Error = FString::Printf( TEXT("%s is not an address for a web browser or a mail program"), *URL.String() );
 			debugf( TEXT("%s"), *Error );
 		}
 		unguard;
@@ -1002,7 +977,16 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 			delete GLevel->BrushTracker;
 			GLevel->BrushTracker = NULL;
 		}
-		ShutDownDrivers( GLevel );
+		if( GLevel->NetDriver )
+		{
+			delete GLevel->NetDriver;
+			GLevel->NetDriver = NULL;
+		}
+		if( GLevel->DemoRecDriver )
+		{
+			delete GLevel->DemoRecDriver;
+			GLevel->DemoRecDriver = NULL;
+		}
 		if( URL.HasOption(TEXT("push")) )
 		{
 			// Save the current level minus players actors.

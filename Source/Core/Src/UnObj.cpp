@@ -875,11 +875,6 @@ void UObject::LoadLocalized( UBOOL Propagate, UClass* Class )
 //warning: Must be safe on class-default metaobjects.
 //!!may benefit from hierarchical propagation, deleting keys that match superclass...not sure what's best yet.
 //
-// The settings of the game's folders and of the programs for the logs: SET leaves them to the ini.
-static UBOOL IsKeptSection( const TCHAR* Section )
-{
-	return !appStricmp(Section,TEXT("Core.System")) || !appStricmp(Section,TEXT("Engine.StatLog"));
-}
 void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 {
 	guard(UObject::SaveConfig);
@@ -896,7 +891,7 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
-			if( appIsProtectedSetting( Section, Key ) )
+			if( appIsProtectedSetting( Section, Key, Filename ) )
 				continue;
 			if( Array )
 			{
@@ -1197,7 +1192,7 @@ void UObject::InitClassDefaultObject( UClass* InClass )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
-	if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) || appIsProtectedSetting(Property->GetOwnerClass()->GetPathName(),Property->GetName()) )
+	if( appIsProtectedSetting(Property->GetOwnerClass()->GetPathName(),Property->GetName()) )
 		return;
 
 	// Apply to existing objects of the class, with notification.
@@ -1804,9 +1799,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				while( *Str==' ' )
 					Str++;
-				if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) )
-					Ar.Logf( NAME_ExecWarning, TEXT("%s can only be changed in the ini file"), PropertyName );
-				else if( appIsProtectedSetting( Property->GetOwnerClass()->GetPathName(), PropertyName ) )
+				if( appServerCommand() && appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), PropertyName ) )
 					Ar.Logf( NAME_ExecWarning, TEXT("%s cannot be changed while playing on a server, after one has sent a package, or from a key"), PropertyName );
 				else
 					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
@@ -3183,15 +3176,10 @@ FName UObject::MakeUniqueObjectName( UObject* Parent, UClass* Class )
 		End--;
 	*End = 0;
 
-	// Append numbers to base name. Names stay in memory for good, so a game takes free numbers again.
-	const INT Reused = GIsEditor ? 0 : 4096;
-	INT       Tries  = 0;
+	// Append numbers to base name.
 	do
 	{
-		INT Number = Class->ClassUnique++;
-		if( Number>=Reused && ++Tries<=64 && Reused )
-			Number %= Reused;
-		appSprintf( TempIntStr, TEXT("%i"), Number );
+		appSprintf( TempIntStr, TEXT("%i"), Class->ClassUnique++ );
 		appStrncpy( Result, NewBase, NAME_SIZE-appStrlen(TempIntStr)-1 );
 		appStrcat( Result, TempIntStr );
 	} while( StaticFindObject( NULL, Parent, Result ) );

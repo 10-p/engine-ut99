@@ -542,16 +542,6 @@ APlayerPawn* ULevel::SpawnPlayActor( UPlayer* Player, ENetRole RemoteRole, const
 		PlayerClass = StaticLoadClass( APlayerPawn::StaticClass(), NULL, TEXT("usr:DefaultPlayer.Class"), NULL, LOAD_NoWarn, PackageMap );
 	if( !PlayerClass )
 		PlayerClass = StaticLoadClass( APlayerPawn::StaticClass(), NULL, TEXT("ini:URL.Class"), NULL, LOAD_NoWarn, PackageMap );
-	if( !PlayerClass )
-	{
-		// The class of DefUser.ini, then the game's own.
-		FString Shipped;
-		if( GConfig->GetString( TEXT("DefaultPlayer"), TEXT("Class"), Shipped, TEXT("DefUser.ini") ) )
-			PlayerClass = StaticLoadClass( APlayerPawn::StaticClass(), NULL, *Shipped, NULL, LOAD_NoWarn, PackageMap );
-		AGameInfo* Game = GetLevelInfo()->Game;
-		if( !PlayerClass && Game && Game->DefaultPlayerClass && Game->DefaultPlayerClass->IsChildOf(APlayerPawn::StaticClass()) )
-			PlayerClass = Game->DefaultPlayerClass;
-	}
 	if( !PlayerClass && Conn )
 	{
 		Error = LocalizeError("LoadPlayerClass");

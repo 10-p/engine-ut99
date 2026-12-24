@@ -178,17 +178,18 @@ system and the network transport at run time.
   Leaving fullscreen gives the window back its size. The web and Android builds do not read the key. A new size or
   renderer that script asks for while a frame is drawn waits for the next tick; `GetCurrentRes` already gives that size.
 - **Script on a client.** On a remote server, and until the game exits once a package came from one, script has no
-  `RELAUNCH`, commandlets, stat logs and UWeb pages, saves settings to plain ini names in `System`, and gives `DEMOREC` a
-  file name without a folder. The settings of a server of one's own (`AdminPassword`, `ServerActors`, `ServerPackages`,
-  UWeb's) and the download proxy are not saved then. A server, a local game and installed packages are not limited
-  (`appServerScript()`).
-- **`set`, `RELAUNCH` and `start`.** `[Core.System]` and `[Engine.StatLog]` are edited in the ini, not with `set`.
-  `RELAUNCH` is typed or called by script, not bound to a key, and takes `LOG=`, `INI=` and `USERINI=` with a plain `.log`
-  or `.ini` name, no `-ini:` and no `-ALLADMIN`. `start` and `open` take web addresses with `http` and `https`. Bound to a
-  key, `EXEC`, `DEMOREC` and `DEMOPLAY` take files in the game's folder.
+  commandlets and stat logs, saves settings to plain ini names in `System`, and gives `DEMOREC` a
+  file name without a folder. A server, a local game and installed packages are not limited (`appServerScript()`).
+- **`set`, `RELAUNCH` and `start`.** Bound to a key, `set` leaves `[Core.System]` and `[Engine.StatLog]` alone.
+  `RELAUNCH` works in the menus and in a local game, not while playing on a server or from a key. It takes `LOG=` with a
+  plain `.log` name, `INI=` and `USERINI=` with the game's own inis or a mod's complete ones, no `-ini:` and no
+  `-ALLADMIN`. While playing on a server, `start` and `open` take web and
+  mail addresses (`http`, `https`, `ftp`, `mailto`).
 - **`OPEN` and `START` on a dedicated server** change the map at the end of the tick, and its players come along.
 - **New connections.** `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute`: how many one address may open on a server in a minute
   (0 or no key is 60, a negative value no limit).
+- **Status queries.** A server's query port gives an address 8 answers at once and then one a second, and 100 a second in
+  all.
 - **A player's calls.** `ServerReStartGame` works once the match has ended, `ShowPath` once a second.
 - **Limits for content.** Names of 63 characters, polygons of 16 vertices, 64 zones, 16 textures on a mesh, textures of
   8192 x 8192, fire and water textures from 8 x 8 to 256 x 256; the log names what is over.
@@ -254,8 +255,7 @@ system and the network transport at run time.
   everything, the Files/Directories flags honoured; `Core/Inc/FFileManagerLinux.h`). `ucc make` saves are
   deterministic: `SavePackage` sorts names, imports and exports with a stable merge sort, and `CacheDrivers` reads
   the `.int` files in NTFS order (`Core/Src/UnObj.cpp`).
-- **`ucc`.** On Linux, `#exec` lines may name their files with either slash and in any case. `conform`, `batchexport`,
-  `mergedxt` and `packageflag` leave the ini files' values out of the package.
+- **`ucc`.** On Linux, `#exec` lines may name their files with either slash and in any case.
 - **Localization outside System.** A package's `.int` that the base directory lacks is read from the first `Paths`
   folder holding it, for `Localize` and the `[Public]` registry (`appLocalizationStem`, `Core/Src/UnMisc.cpp`): a
   conversion keeps its `.int` files in its own System folder, reached through its ini's `Paths`. When any are found,
