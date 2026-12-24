@@ -382,15 +382,30 @@ TCHAR* appStrncat( TCHAR* Dest, const TCHAR* Src, INT MaxLen )
 //
 // Standard string functions.
 //
-CORE_API INT appSprintf( TCHAR* Dest, const TCHAR* Fmt, ... )
+CORE_API INT appVsnprintf( TCHAR* Dest, INT Count, const TCHAR* Fmt, va_list Args )
 {
-#if _MSC_VER
-	return GET_VARARGS(Dest,1024/*!!*/,Fmt);
+#if _MSC_VER && UNICODE
+	INT Result = _vsnwprintf( Dest, Count, Fmt, Args );
+#elif _MSC_VER
+	INT Result = _vsnprintf( Dest, Count, Fmt, Args );
 #else
-	int Result;
-	GET_VARARGS_RESULT(Dest,1024,Fmt,Result);
-	return Result;
+	INT Result = vsnprintf( Dest, Count, Fmt, Args );
 #endif
+	// A cut text ends in a zero whatever the C library does, and its length is what fits.
+	if( Result<0 || Result>=Count )
+	{
+		Dest[Count-1] = 0;
+		Result = appStrlen( Dest );
+	}
+	return Result;
+}
+CORE_API INT VARARGS appSnprintf( TCHAR* Dest, INT Count, const TCHAR* Fmt, ... )
+{
+	va_list Args;
+	va_start( Args, Fmt );
+	INT Result = appVsnprintf( Dest, Count, Fmt, Args );
+	va_end( Args );
+	return Result;
 }
 
 #if _MSC_VER

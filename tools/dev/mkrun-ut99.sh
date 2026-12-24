@@ -4,7 +4,7 @@
 #   tools/dev/mkrun-ut99.sh <build-dir> <run-dir> [<extra-maps-dir>]
 #
 # Paths default to the work folder's layout, the folder three levels above this script ($WORKUNREAL
-# overrides it): assets from $W/assets/ut99-assets ($UT99_ASSETS_DIR), the reference run tree
+# overrides it): assets from $W/../unreal-assets/ut99-assets ($UT99_ASSETS_DIR), the reference run tree
 # $W/native-runtrees/ut99 ($UT99_REF_RUNTREE). The *.unr files of <extra-maps-dir> (or $UT99_EXTRA_MAPS;
 # no default) are copied into Maps/.
 #
@@ -21,7 +21,7 @@ EXTRA_MAPS="${3:-${UT99_EXTRA_MAPS:-}}"
 W="${WORKUNREAL:-$(cd "$(dirname "$0")/../../.." && pwd)}"
 # Prefer the reference run tree's real asset directories over the asset tree, which may be unmounted
 # between sessions (a run tree symlinked into it would dangle).
-A="${UT99_ASSETS_DIR:-$W/assets/ut99-assets}"
+A="${UT99_ASSETS_DIR:-$W/../unreal-assets/ut99-assets}"
 REF="${UT99_REF_RUNTREE:-$W/native-runtrees/ut99}"
 [ -d "$REF/Maps" ] && [ ! -d "$A/Maps" ] && A="$REF"
 

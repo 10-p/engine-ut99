@@ -183,7 +183,11 @@ struct FPackageFileSummary
 			if( Ar.IsLoading() )
 				Sum.Generations = TArray<FGenerationInfo>( GenerationCount );
 			for( INT i=0; i<GenerationCount; i++ )
+			{
 				Ar << Sum.Generations(i);
+				if( Sum.Generations(i).ExportCount<0 || Sum.Generations(i).NameCount<0 )
+					Ar.SetError();
+			}
 		}
 		else //oldver
 		{
@@ -277,15 +281,6 @@ class CORE_API ULinker : public UObject
 	}
 
 	// ULinker interface.
-	// Whether what the head of a file of this size says can be right. An entry of a table has a byte at least.
-	UBOOL IsSummaryValid( INT TotalSize ) const
-	{
-		guard(ULinker::IsSummaryValid);
-		return	Summary.NameCount  >=0 && Summary.NameOffset  >=0 && Summary.NameCount  <=TotalSize-Summary.NameOffset
-			&&	Summary.ImportCount>=0 && Summary.ImportOffset>=0 && Summary.ImportCount<=TotalSize-Summary.ImportOffset
-			&&	Summary.ExportCount>=0 && Summary.ExportOffset>=0 && Summary.ExportCount<=TotalSize-Summary.ExportOffset;
-		unguard;
-	}
 	// Whether the tables refer to entries that exist, and to data inside of the file. Everything after loading them relies on it.
 	UBOOL AreTablesValid( INT TotalSize ) const
 	{
@@ -296,8 +291,12 @@ class CORE_API ULinker : public UObject
 			const FObjectImport& I = ImportMap(i);
 			if( I.PackageIndex>0 || I.PackageIndex<-ImportMap.Num() )
 				return 0;
-			if( I.PackageIndex==0 && (I.ClassName!=NAME_Package || I.ClassPackage!=NAME_Core) )
-				return 0;	// Only packages are in nothing.
+			// Only packages are in nothing. An entry with an empty name is not needed here and is never loaded.
+			if
+			(	I.PackageIndex==0
+			&&	I.ClassPackage!=NAME_None && I.ClassName!=NAME_None && I.ObjectName!=NAME_None
+			&&	(I.ClassName!=NAME_Package || I.ClassPackage!=NAME_Core) )
+				return 0;
 		}
 		for( i=0; i<ExportMap.Num(); i++ )
 		{
@@ -375,13 +374,15 @@ class ULinkerLoad : public ULinker, public FArchive
 	TArray<FLazyLoader*>	LazyLoaders;
 	FArchive*				Loader;
 
-	// Constructor; all errors here throw exceptions which are fully recoverable.
+	// Constructor; all errors here throw exceptions which are fully recoverable, but for a file whose header or tables
+	// are bad: it leaves Success at 0, for GetPackageLinker to report.
 	ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLoadFlags )
 	:	ULinker( InParent, InFilename )
 	,	LoadFlags( InLoadFlags )
 	{
 		guard(ULinkerLoad::ULinkerLoad);
 		debugf( TEXT("Loading: %s"), InParent->GetFullName() );
+		UBOOL ServerSent = appServerPackage( InFilename );
 		Loader = GFileManager->CreateFileReader( InFilename, 0, GError );
 		if( !Loader )
 			// Name the file: with exceptions disabled this throw is fatal and the last thing the log says.
@@ -405,20 +406,18 @@ class ULinkerLoad : public ULinker, public FArchive
 		unguard;
 
 		// Read summary from file.
+		Success = 0;
 		guard(LoadSummary);
 		*this << Summary;
 		ArVer = Summary.FileVersion;
 		if( Cast<UPackage>(LinkerRoot) )
-			Cast<UPackage>(LinkerRoot)->PackageFlags = Summary.PackageFlags;
+			Cast<UPackage>(LinkerRoot)->PackageFlags = Summary.PackageFlags | (ServerSent ? PKG_Unsecure : 0);
 		unguard;
 
 		// Check tag.
 		guard(CheckTag);
 		if( Summary.Tag != PACKAGE_FILE_TAG )
-		{
-			GWarn->Logf( LocalizeError("BinaryFormat"), *Filename );
-			throw( LocalizeError("Aborted") );
-		}
+			return;
 		unguard;
 
 		// Validate the summary.
@@ -428,10 +427,13 @@ class ULinkerLoad : public ULinker, public FArchive
 				throw( LocalizeError("Aborted") );
 		unguard;
 
-		guard(CheckSummary);
-		if( !IsSummaryValid( Loader->TotalSize() ) )
-			appThrowf( TEXT("The file %s is damaged"), *Filename );
-		unguard;
+		// The tables must fit the file. The sizes are those of the shortest entry of each table.
+		if
+		(	ArIsError
+		||	!TableFits( Summary.NameCount,   Summary.NameOffset,   5  )
+		||	!TableFits( Summary.ImportCount, Summary.ImportOffset, 7  )
+		||	!TableFits( Summary.ExportCount, Summary.ExportOffset, 12 ) )
+			return;
 
 		// Slack everything according to summary.
 		ImportMap   .Empty( Summary.ImportCount   );
@@ -476,10 +478,9 @@ class ULinkerLoad : public ULinker, public FArchive
 		unguard;
 
 		// Everything after this relies on the tables.
-		guard(CheckTables);
-		if( !AreTablesValid( Loader->TotalSize() ) )
-			appThrowf( TEXT("The file %s is damaged"), *Filename );
-		unguard;
+		if( ArIsError || !AreTablesValid( Loader->TotalSize() ) )
+			return;
+		Success = 1;
 
 		// Create export hash.
 		//warning: Relies on import & export tables, so must be done here.
@@ -499,11 +500,15 @@ class ULinkerLoad : public ULinker, public FArchive
 		if( !(LoadFlags & LOAD_NoVerify) )
 			Verify();
 
-		// Success.
-		Success = 1;
-
 		unguard;
 	}
+
+	// Whether Count entries of MinSize bytes or more, starting at Offset, fit the file.
+	UBOOL TableFits( INT Count, INT Offset, INT MinSize )
+	{
+		return Count==0 || (Count>0 && Offset>=0 && Offset<=TotalSize() && Count<=(TotalSize()-Offset)/MinSize);
+	}
+
 	void Verify()
 	{
 		guard(ULinkerLoad::Verify);
@@ -621,7 +626,8 @@ class ULinkerLoad : public ULinker, public FArchive
 				return;
 			}
 #else
-			check(Import.SourceLinker);
+			if( !Import.SourceLinker )
+				appThrowf( LocalizeError("FailedImport"), *Import.ClassName, *GetImportFullName(i) );
 #endif
 			FObjectImport* Top;
 			for
@@ -1081,8 +1087,13 @@ private:
 	void Serialize( void* V, INT Length )
 	{
 		guard(ULinkerLoad::Serialize);
-		if( Success!=1 && Length>Loader->TotalSize()-Loader->Tell() )
-			appThrowf( TEXT("The file %s is damaged"), *Filename );	// It ends inside of its tables.
+		if( !Success && Length>Loader->TotalSize()-Loader->Tell() )
+		{
+			// The header or a table runs past the end of the file.
+			ArIsError = 1;
+			appMemzero( V, Length );
+			return;
+		}
 		Loader->Serialize( V, Length );
 		unguard;
 	}
@@ -1102,15 +1113,15 @@ private:
 		guard(ULinkerLoad<<FName);
 
 		NAME_INDEX NameIndex;
-		if( Success!=1 )
-		{
-			// In the tables. This way the end of the file is noticed.
-			*this << AR_INDEX(NameIndex);
-			if( !NameMap.IsValidIndex(NameIndex) )
-				appThrowf( TEXT("The file %s is damaged"), *Filename );
-		}
-		else *Loader << AR_INDEX(NameIndex);
+		*(Success ? Loader : (FArchive*)this) << AR_INDEX(NameIndex);
 
+		if( !Success && !NameMap.IsValidIndex(NameIndex) )
+		{
+			// A table names an entry that does not exist.
+			ArIsError = 1;
+			Name      = NAME_None;
+			return *this;
+		}
 		if( !NameMap.IsValidIndex(NameIndex) )
 			appErrorf( TEXT("Bad name index %i/%i"), NameIndex, NameMap.Num() );	
 		Name = NameMap( NameIndex );

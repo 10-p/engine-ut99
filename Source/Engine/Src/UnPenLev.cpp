@@ -132,7 +132,9 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 	}
 	else if( ParseCommand( &Text, TEXT("USES") ) )
 	{
-		// Dependency information.
+		// Dependency information. The list is fixed once the server has welcomed us: a download points into it.
+		if( Success )
+			return;
 		FPackageInfo& Info = *new(Connection->PackageMap->List)FPackageInfo(NULL);
 		TCHAR PackageName[NAME_SIZE]=TEXT("");
 		Parse( Text, TEXT("GUID=" ), Info.Guid );
@@ -189,7 +191,9 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 	}
 	else if( ParseCommand( &Text, TEXT("WELCOME") ) )
 	{
-		// Server accepted connection.
+		// Server accepted connection, once.
+		if( Success )
+			return;
 		debugf( NAME_DevNet, TEXT("Welcomed by server: %s"), Text );
 
 		// Parse welcome message.

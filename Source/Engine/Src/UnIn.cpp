@@ -176,6 +176,7 @@ FLOAT* UInput::FindAxisName( AActor* Actor, const TCHAR* ButtonName ) const
 void UInput::ExecInputCommands( const TCHAR* Cmd, FOutputDevice& Ar )
 {
 	guard(UInput::ExecInputCommands);
+	struct FScope { FScope() { GInputCommands++; } ~FScope() { GInputCommands--; } } Scope;
 	TCHAR Line[256];
 	while( ParseLine( &Cmd, Line, ARRAY_COUNT(Line)) )
 	{

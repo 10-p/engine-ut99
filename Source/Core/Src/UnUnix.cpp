@@ -247,6 +247,11 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
 #ifndef PLATFORM_DREAMCAST
+		if( appServerScript() || GInputCommands>0 )
+		{
+			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server, after one has sent a package, or from a key.") );
+			return 1;
+		}
 		const FString Parms = appRelaunchParms( Cmd );
 		Cmd = *Parms;
 		debugf( TEXT("Relaunch: %s"), Cmd );
@@ -520,14 +525,14 @@ void appCreateProc( const TCHAR* URL, const TCHAR* Parms )
 	debugf( TEXT("Create Proc: %s %s"), URL, Parms );
 
 	TCHAR LocalParms[PATH_MAX] = TEXT("");
-	appStrcpy(LocalParms, Parms);
+	appStrncpy(LocalParms, Parms, ARRAY_COUNT(LocalParms));
 
 	char* argv[128];
 	argv[0] = (char*) URL;
 	argv[1] = (char*) LocalParms;
 	INT j = 2;
 	INT k = appStrlen(LocalParms) - 1;
-	for (INT i=0; i<k; i++)
+	for (INT i=0; i<k && j<ARRAY_COUNT(argv)-1; i++)
 	{
 		if (LocalParms[i] == ' ')
 		{

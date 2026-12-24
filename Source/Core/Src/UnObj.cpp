@@ -872,6 +872,12 @@ void UObject::LoadLocalized( UBOOL Propagate, UClass* Class )
 //warning: Must be safe on class-default metaobjects.
 //!!may benefit from hierarchical propagation, deleting keys that match superclass...not sure what's best yet.
 //
+// The settings that name programs to start and folders to write and clean: script of a server does not save them, and
+// SET never changes them (a key binding such script has saved may hold the command).
+static UBOOL IsKeptSection( const TCHAR* Section )
+{
+	return !appStricmp(Section,TEXT("Core.System")) || !appStricmp(Section,TEXT("Engine.StatLog"));
+}
 void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 {
 	guard(UObject::SaveConfig);
@@ -888,6 +894,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
+			if( appServerScript() && IsKeptSection(Section) )
+				continue;
 			if( Array )
 			{
 				if( appIsProtectedSetting( Section, Key, TEXT("") ) )
@@ -1189,6 +1197,8 @@ void UObject::InitClassDefaultObject( UClass* InClass )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
+	if( IsKeptSection(Property->GetOwnerClass()->GetPathName()) )
+		return;
 
 	// Apply to existing objects of the class, with notification.
 	if( Immediate )
@@ -2091,7 +2101,7 @@ ULinkerLoad* UObject::GetPackageLinker
 
 			// Resolve package name from filename.
 			TCHAR Tmp[256], *T=Tmp;
-			appStrcpy( Tmp, InFilename );
+			appStrncpy( Tmp, InFilename, ARRAY_COUNT(Tmp) );
 			while( 1 )
 			{
 				if( appStrchr(T,PATH_SEPARATOR[0]) )
@@ -2131,7 +2141,22 @@ ULinkerLoad* UObject::GetPackageLinker
 
 		// Create new linker.
 		if( !Result )
+		{
 			Result = new ULinkerLoad( InOuter, NewFilename, LoadFlags );
+			if( !Result->Success )
+			{
+				// The file's header or tables are bad.
+				delete Result;
+				Result = NULL;
+				FString Why = FString::Printf( LocalizeError("BinaryFormat"), NewFilename );
+#ifdef __EMSCRIPTEN__
+				SafeLoadError( LoadFlags, *Why, LocalizeError("FailedLoad"), InOuter->GetName(), *Why );
+				return NULL;
+#else
+				appThrowf( TEXT("%s"), *Why );
+#endif
+			}
+		}
 
 		// Verify compatibility.
 		if( CompatibleGuid && Result->Summary.Guid!=*CompatibleGuid )
@@ -2679,6 +2704,14 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	check(InOuter);
 	check(Filename);
 	DWORD Time=0; clock(Time);
+
+	// The level of a server is not kept: its script would come back with it in a later game.
+	UPackage* Package = Cast<UPackage>( InOuter );
+	if( !GIsEditor && (GIsRemoteClient || (Package && (Package->PackageFlags & PKG_Unsecure))) )
+	{
+		debugf( NAME_Log, TEXT("A server's level is not saved") );
+		return 0;
+	}
 
 	// Tag parent flags.
 	//!!should be user-controllable in UnrealEd.
