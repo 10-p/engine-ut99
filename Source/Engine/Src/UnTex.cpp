@@ -518,9 +518,9 @@ IMPLEMENT_CLASS(UTexture);
 void UTexture::CheckDrawn( INT MinSize, INT MaxSize )
 {
 	guard(UTexture::CheckDrawn);
+	if( Mips.Num() && !bParametric )
+		Mips(0).DataArray.Load();	// Serialize has filled that of a parametric one, which is saved without.
 	bParametric = 1;
-	if( Mips.Num() )
-		Mips(0).DataArray.Load();
 	if
 	(	!HasTexels() || USize<MinSize || USize>MaxSize || VSize<MinSize || VSize>MaxSize
 	||	UBits>MAX_TEXTURE_BITS || USize!=1<<UBits || VBits>MAX_TEXTURE_BITS || VSize!=1<<VBits )
