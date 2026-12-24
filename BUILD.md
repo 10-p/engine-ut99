@@ -147,14 +147,29 @@ system and the network transport at run time.
   `FullscreenViewportX/Y` are left as they are, and `SetRes` (the menus' resolution list) is not applied there
   (`SetRes <w>x<h> not applied: borderless fullscreen stays at <w>x<h>`). With `False` fullscreen is exclusive: the
   display changes to the mode nearest `FullscreenViewportX/Y`, and `SetRes` changes the mode and keeps its size there.
-  Leaving fullscreen gives the window back its size. The web and Android builds do not read the key.
+  Leaving fullscreen gives the window back its size. The web and Android builds do not read the key. A new size or
+  renderer that script asks for while a frame is drawn waits for the next tick; `GetCurrentRes` already gives that size.
+- **Script on a player's computer.** On a client, offline too, script starts no log batcher (`The log batcher <program> is
+  not started`) and no tool of `ucc` (`<class> runs in ucc only`), and a stat log goes into `Logs` by its file name alone.
+  Pages open only at `http` and `https` addresses (`<address> is not an address for a web browser`) and, of local ones,
+  below `../NetGamesUSA.com/`. UWeb serves pages from the game's folders only. A dedicated server's script is its owner's:
+  there the batchers, the tools and other folders work.
 - **Playing on a server.** `appServerScript()` is true while the level comes from a remote server, and on a client from
   the first package opened that a server sent (a `.uxx` or `.tmp` file, by any path) until the game exits. Script then
-  writes no stat log, starts no program (`RELAUNCH` and the commandlets included), opens outside addresses only as http
-  and https, records demos only by a plain file name, saves settings only to a plain ini name, and leaves
-  `[Engine.StatLog]` and `[Core.System]` as they are. A server's level is never saved. Servers are not limited, nor is a
-  client that has only met installed packages once it has left. The `set` command never changes those two sections:
-  they are edited in the ini.
+  writes no stat log at all, does not start the game again (`RELAUNCH`), records demos only by a plain file name, and
+  leaves `[Engine.StatLog]` and `[Core.System]` as they are. A server's level is never saved, and UWeb serves no page.
+  Servers are not limited, nor is a client that has only met installed packages once it has left.
+- **Folders and settings.** While the game runs, `[Core.System]`'s `Paths`, `CachePath` and `CacheExt` stay as the ini has
+  them, and script moves `SavePath` only inside the game's folder. The `set` command changes neither `[Core.System]` nor
+  `[Engine.StatLog]`: they are edited in the ini. `EXEC`, `DEMOREC` and `DEMOPLAY` take files in the game's folder
+  (`<file> is outside of the game's folders`); an `EXEC` on the command line takes any. The ini of a class or an object is
+  a plain name in `System`, and each setting is one line of it. Of the options that name files `RELAUNCH` keeps `LOG=`,
+  `INI=` and `USERINI=` with a plain `.log` or `.ini` name (`Relaunch: <option> is not allowed`).
+- **Packages are checked once, when they load.** A header or tables that do not fit the file refuse the package, as a
+  missing one is refused. Script code must run from statement to statement up to its end, and every reference must be of
+  the kind its place takes: else the load ends with `<object> is damaged: …`. Counts and indices of levels, models, meshes,
+  textures, fonts and sounds over their limits are cut, left out or repaired with a warning that names the object. A name
+  longer than 63 characters is cut.
 - **New connections.** A server on UDP takes 60 new connections per address and minute, then ignores that address until
   the minute is over: `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (0 or no key is 60, a negative value no limit).
 - **A player's calls.** `ServerReStartGame` starts the map again only once the match has ended for that player (the pawn
@@ -465,7 +480,6 @@ those files and the packer's notes. CI does not run the game, and it makes no ve
 | `tools/dev/layout-sweep.gdb` | every script property of every native class (and script struct) against the same-named C++ member; run under `ucc-bin make` and the client |
 | `tools/dev/census/` | a coverage census of which engine functions ever ran (`census.py`, `gcovdump.c`, the scripted player session `play.sh`) and a cross-width layout oracle (`exports.sh`) |
 | `tools/test/U64Test/` | an UnrealScript fixture for the 64-bit port: VM checks (`U64Mutator`), compile-only declarations (`U64Decl`), a benchmark (`U64Bench`) |
-| `tools/test/SafeTest/run.sh <run-tree>` | what a server's script must not be able to do on a player's computer: compiles a mutator that tries it, plays a map with it and checks the files that are left, and the harmless use beside each |
 | `tools/dev/inputtest/run.sh <run-tree> <scenario> <out-dir> [<args>]` | runs the native build under Xvfb with the input test channel (`-INPUTTEST=<file>`, `Source/NSDLDrv/Src/NSDLInputTest.h`: a virtual SDL pad that takes the pad's place, mouse motion, console commands, state probes, per-tick view watches) and feeds it a scenario (`turn.scen`; `move.scen`: the move stick's speed against tilt and its directions); `rate.py` fits the turn rate and the speed, and gives the move direction and the walking share, from the log |
 | `tools/web-smoke.mjs` | serves a web artifact to headless Chromium; it sends no COOP/COEP headers and sets no `Module.UE`, so it reports the abort of the threaded build (the frontend's E2E is the web gate) |
 
