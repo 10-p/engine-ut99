@@ -349,7 +349,6 @@ CORE_API extern UBOOL					GIsStrict;
 CORE_API extern UBOOL					GUfrontLog;		// -UFRONTLOG: the port's diagnostic and repeated log lines are written too.
 CORE_API extern UBOOL                   GScriptEntryTag;
 CORE_API extern UBOOL                   GLazyLoad;
-CORE_API extern UBOOL                   GKeepDefaults;
 CORE_API extern UBOOL					GUnicode;
 CORE_API extern UBOOL					GUnicodeOS;
 CORE_API extern class FGlobalMath		GMath;

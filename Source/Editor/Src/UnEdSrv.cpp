@@ -145,7 +145,7 @@ UBOOL UEditorEngine::SafeExec( const TCHAR* InStr, FOutputDevice& Ar )
 				Pkg = CreatePackage( NULL, PackageName );
 			}
 			Pkg = LoadPackage( Pkg, TempFname, 0 );
-			if( *PackageName && Pkg )
+			if( *PackageName )
 				ResetLoaders( Pkg, 0, 1 );
 			GCache.Flush();
 			if( !ParentContext )

@@ -3129,15 +3129,10 @@ FName UObject::MakeUniqueObjectName( UObject* Parent, UClass* Class )
 		End--;
 	*End = 0;
 
-	// Append numbers to base name. Names stay in memory for good, so a game takes free numbers again.
-	const INT Reused = GIsEditor ? 0 : 4096;
-	INT       Tries  = 0;
+	// Append numbers to base name.
 	do
 	{
-		INT Number = Class->ClassUnique++;
-		if( Number>=Reused && ++Tries<=64 && Reused )
-			Number %= Reused;
-		appSprintf( TempIntStr, TEXT("%i"), Number );
+		appSprintf( TempIntStr, TEXT("%i"), Class->ClassUnique++ );
 		appStrncpy( Result, NewBase, NAME_SIZE-appStrlen(TempIntStr)-1 );
 		appStrcat( Result, TempIntStr );
 	} while( StaticFindObject( NULL, Parent, Result ) );

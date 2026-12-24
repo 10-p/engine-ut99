@@ -224,8 +224,7 @@ system and the network transport at run time.
   everything, the Files/Directories flags honoured; `Core/Inc/FFileManagerLinux.h`). `ucc make` saves are
   deterministic: `SavePackage` sorts names, imports and exports with a stable merge sort, and `CacheDrivers` reads
   the `.int` files in NTFS order (`Core/Src/UnObj.cpp`).
-- **`ucc`.** On Linux, `#exec` lines may name their files with either slash and in any case. `conform`, `batchexport`,
-  `mergedxt` and `packageflag` leave the ini files' values out of the package.
+- **`ucc`.** On Linux, `#exec` lines may name their files with either slash and in any case.
 - **Localization outside System.** A package's `.int` that the base directory lacks is read from the first `Paths`
   folder holding it, for `Localize` and the `[Public]` registry (`appLocalizationStem`, `Core/Src/UnMisc.cpp`): a
   conversion keeps its `.int` files in its own System folder, reached through its ini's `Paths`. When any are found,
