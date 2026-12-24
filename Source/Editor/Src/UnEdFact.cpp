@@ -319,7 +319,7 @@ static void ForceValid( ULevel* Level, UStruct* Struct, BYTE* Data )
 				UObject*& Obj = *(UObject**)Value;
 				if( Cast<AActor>(Obj) )
 				{
-					for( INT j=0; j<Level->Actors.Num(); j++ )
+					for( j=0; j<Level->Actors.Num(); j++ )
 						if( Level->Actors(j)==Obj )
 							break;
 					if( j==Level->Actors.Num() )

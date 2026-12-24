@@ -78,7 +78,7 @@ enum ENoInit {E_NoInit = 0};
 	#define US FString("")
 	inline TCHAR    FromAnsi   ( ANSICHAR In ) { return In;                              }
 	inline TCHAR    FromUnicode( UNICHAR In  ) { return (_WORD)In<0x100 ? In : MAXSBYTE; }
-	inline ANSICHAR ToAnsi     ( TCHAR In    ) { return (_WORD)In<0x100 ? In : MAXSBYTE; }
+	inline ANSICHAR ToAnsi     ( TCHAR In    ) { return In;                              }	// one byte already, signed or not
 	inline UNICHAR  ToUnicode  ( TCHAR In    ) { return (BYTE)In;                        }
 #endif
 
