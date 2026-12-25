@@ -76,7 +76,8 @@ masked, modulated or alpha-blended drawing are compile-time options (`OPT_Has...
 code for a layer the surface does not have. Draws of several variants wait in the same vertex and parameter buffers and
 go out together; a translucent draw flushes them first, so the order on the screen holds. The variants most maps use
 are started when the device starts (`StartCommonSpecializations`), all before the first is waited for: a driver with
-compiler threads, or a browser, builds them side by side. Any other variant is built at its first draw. With
+compiler threads, or a browser, builds them side by side. They are finished while the first level comes up
+(`FinishShaders`), not in play. Any other variant is built at its first draw. With
 `-UFRONTLOG` every build is logged (`XOpenGL: No compiler messages for DrawComplex Fragment Shader (Options ...)`), else
 only the one each shader starts with.
 
