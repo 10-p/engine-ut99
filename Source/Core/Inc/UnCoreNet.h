@@ -119,6 +119,8 @@ class CORE_API UPackageMap : public UObject
 	virtual UBOOL SupportsPackage( UObject* InOuter );
 	void Copy( UPackageMap* Other );
 	void CopyLinkers( UPackageMap* Other );
+	static UBOOL UsesLinker( ULinkerLoad* Linker );
+	static void RemoveLinker( ULinkerLoad* Linker );
 
 	// Variables.
 	TArray<FPackageInfo> List;

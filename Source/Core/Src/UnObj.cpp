@@ -2503,6 +2503,7 @@ void UObject::ResetLoaders( UObject* Pkg, UBOOL DynamicOnly, UBOOL ForceLazyLoad
 				// Fully reset the loader.
 				if( ForceLazyLoad )
 					Linker->DetachAllLazyLoaders( 1 );
+				UPackageMap::RemoveLinker( Linker );
 				delete Linker;
 			}
 		}
@@ -2737,8 +2738,20 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	GWarn->StatusUpdatef( 0, 0, TEXT("%s"), *FillText( LocalizeProgress("Saving"), Filename ) );
 	UBOOL Success = 0;
 
-	// If we have a loader for the package, unload it to prevent conflicts.
-	ResetLoaders( InOuter, 0, 1 );
+	// If we have a loader for the package, unload it to prevent conflicts. The one of a network game stays, unless this
+	// is its file.
+	UBOOL InUse = 0;
+	for( INT i=0; i<GObjLoaders.Num(); i++ )
+	{
+		ULinkerLoad* Loader = GetLoader(i);
+		if( Loader->LinkerRoot==InOuter && Loader->Filename!=Filename && UPackageMap::UsesLinker( Loader ) )
+		{
+			Loader->DetachAllLazyLoaders( 1 );
+			InUse = 1;
+		}
+	}
+	if( !InUse )
+		ResetLoaders( InOuter, 0, 1 );
 
 	// Untag all objects and names.
 	guard(Untag);

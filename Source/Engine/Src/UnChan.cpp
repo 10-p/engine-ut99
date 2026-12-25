@@ -1326,12 +1326,11 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			for( INT i=0; i<Connection->PackageMap->List.Num(); i++ )
 			{
 				FPackageInfo& Info = Connection->PackageMap->List(i);
-				if( Info.Guid==Guid && Info.URL!=TEXT("") )
+				if( Info.Guid==Guid && Info.Linker && Info.URL!=TEXT("") )
 				{
 					appStrncpy( Filename, *Info.URL, ARRAY_COUNT(Filename) );
 					if( Connection->Driver->Notify->NotifySendingFile( Connection, Guid ) )
 					{
-						check(Info.Linker);
 						FileAr = GFileManager->CreateFileReader( *Info.URL );
 						if( FileAr )
 						{
