@@ -101,6 +101,36 @@ void UPackageMap::CopyLinkers( UPackageMap* Other )
 	unguard;
 }
 
+//
+// Whether a network game uses a loader.
+//
+UBOOL UPackageMap::UsesLinker( ULinkerLoad* Linker )
+{
+	guard(UPackageMap::UsesLinker);
+	for( TObjectIterator<UPackageMap> It; It; ++It )
+		for( INT i=0; i<It->List.Num(); i++ )
+			if( It->List(i).Linker==Linker )
+				return 1;
+	return 0;
+	unguard;
+}
+
+//
+// A loader goes away: its package's numbers lead to nothing from now on.
+//
+void UPackageMap::RemoveLinker( ULinkerLoad* Linker )
+{
+	guard(UPackageMap::RemoveLinker);
+	for( TObjectIterator<UPackageMap> It; It; ++It )
+	{
+		for( INT i=0; i<It->List.Num(); i++ )
+			if( It->List(i).Linker==Linker )
+				It->List(i).Linker = NULL;
+		It->LinkerMap.Remove( Linker );
+	}
+	unguard;
+}
+
 UBOOL UPackageMap::SerializeName( FArchive& Ar, FName& Name )
 {
 	guard(UPackageMap::SerializeName);
@@ -116,7 +146,8 @@ UBOOL UPackageMap::SerializeName( FArchive& Ar, FName& Name )
 				FPackageInfo& Info = List(i);
 				if( Index < (DWORD)Info.NameCount )
 				{
-					Name = Info.Linker->NameMap(Index);
+					if( Info.Linker )
+						Name = Info.Linker->NameMap(Index);
 					break;
 				}
 				Index -= Info.NameCount;
@@ -308,6 +339,8 @@ UObject* UPackageMap::IndexToObject( INT Index, UBOOL Load )
 			FPackageInfo& Info = List(i);
 			if( Index < Info.ObjectCount )
 			{
+				if( !Info.Linker )
+					return NULL;
 				UObject* Result = Info.Linker->ExportMap(Index)._Object;
 				if( !Result && Load )
 				{

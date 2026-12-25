@@ -249,6 +249,8 @@ public:
 	void EmptySection( const TCHAR* Section, const TCHAR* Filename )
 	{
 		guard(FConfigCacheIni::EmptySection);
+		if( appIsServersSection( Section ) )
+			return;
 		FConfigFile* File = Find( Filename, 0 );
 		if( File )
 		{

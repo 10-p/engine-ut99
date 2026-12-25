@@ -185,6 +185,8 @@ system and the network transport at run time.
   plain `.log` name, `INI=` and `USERINI=` with the game's own inis or a mod's complete ones, no `-ini:` and no
   `-ALLADMIN`. While playing on a server, `start` and `open` take web and
   mail addresses (`http`, `https`, `ftp`, `mailto`).
+- **`[ufront.Servers]`** in the ini gives the original's behaviour back: `OriginalServerScripts=True` lifts the two points above,
+  `OriginalServerSaves=True` saves a network game, `OriginalQueryPasswords=True` answers them. Read at the start, set by hand.
 - **`OPEN` and `START` on a dedicated server** change the map at the end of the tick, and its players come along.
 - **New connections.** `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute`: how many one address may open on a server in a minute
   (0 or no key is 60, a negative value no limit).

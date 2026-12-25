@@ -168,7 +168,7 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	// As v436 does, EXIT and QUIT are handled by UGameEngine::Exec.
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
-		if( GIsRemoteClient || GInputCommands>0 )
+		if( !GOriginalServerScripts && (GIsRemoteClient || GInputCommands>0) )
 		{
 			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server, or from a key.") );
 			return 1;

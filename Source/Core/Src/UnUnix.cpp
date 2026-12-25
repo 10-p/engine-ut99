@@ -241,7 +241,7 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
 #ifndef PLATFORM_DREAMCAST
-		if( GIsRemoteClient || GInputCommands>0 )
+		if( !GOriginalServerScripts && (GIsRemoteClient || GInputCommands>0) )
 		{
 			Ar.Logf( TEXT("RELAUNCH is not available while playing on a server, or from a key.") );
 			return 1;

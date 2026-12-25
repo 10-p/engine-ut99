@@ -1321,7 +1321,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 				for( INT i=0; i<Connection->PackageMap->List.Num(); i++ )
 				{
 					FPackageInfo& Info = Connection->PackageMap->List(i);
-					if( Info.Guid==Guid && appStricmp(*Info.URL,TEXT(""))!=0 )
+					if( Info.Guid==Guid && Info.Linker && appStricmp(*Info.URL,TEXT(""))!=0 )
 					{
 						// Refuse anything over MaxDownloadSize.
 						if( Connection->Driver->MaxDownloadSize>0
@@ -1330,7 +1330,6 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 						appStrncpy( SrcFilename, *Info.URL, ARRAY_COUNT(SrcFilename) );
 						if( Connection->Driver->Notify->NotifySendingFile( Connection, Guid ) )
 						{
-							check(Info.Linker);
 							SendFileAr = GFileManager->CreateFileReader( SrcFilename );
 							if( SendFileAr )
 							{

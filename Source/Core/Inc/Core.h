@@ -335,6 +335,9 @@ CORE_API extern UBOOL					GIsEditor;
 CORE_API extern UBOOL					GIsClient;
 CORE_API extern UBOOL					GIsServer;
 CORE_API extern UBOOL					GIsRemoteClient;
+CORE_API extern UBOOL					GOriginalServerScripts;	// The ini's [ufront.Servers], as it was at the start.
+CORE_API extern UBOOL					GOriginalServerSaves;
+CORE_API extern UBOOL					GOriginalQueryPasswords;
 CORE_API UBOOL appServerScript();
 CORE_API UBOOL appServerCommand();
 CORE_API extern INT GInputCommands;	// Above 0 while the commands of a key or an alias run.
