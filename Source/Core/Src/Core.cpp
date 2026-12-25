@@ -147,6 +147,9 @@ CORE_API UBOOL					GIsClient=0;					/* Whether engine was launched as a client *
 CORE_API UBOOL					GIsServer=0;					/* Whether engine was launched as a server, true if GIsClient */
 CORE_API UBOOL					GIsRemoteClient=0;				/* Whether the level played is a remote server's: see appServerScript */
 CORE_API INT					GInputCommands=0;				/* Above 0 while the commands of a key or an alias run */
+CORE_API UBOOL					GOriginalServerScripts=0;		/* A server's scripts may do what the original lets them */
+CORE_API UBOOL					GOriginalServerSaves=0;			/* A network game can be saved */
+CORE_API UBOOL					GOriginalQueryPasswords=0;		/* Status queries answer passwords */
 CORE_API UBOOL					GIsCriticalError=0;				/* An appError() has occured */
 CORE_API UBOOL					GIsStarted=0;					/* Whether execution is happening from within main()/WinMain() */
 CORE_API UBOOL					GIsGuarded=0;					/* Whether execution is happening within main()/WinMain()'s try/catch handler */
@@ -193,11 +196,11 @@ UBOOL GExitPurge=0;
 static UBOOL GServerPackageOpened=0;
 
 //
-// Whether script of a remote server may be running on this client.
+// Whether script of a remote server may be running on this client. Never with OriginalServerScripts.
 //
 CORE_API UBOOL appServerScript()
 {
-	return GIsRemoteClient || (GServerPackageOpened && GIsClient);
+	return !GOriginalServerScripts && (GIsRemoteClient || (GServerPackageOpened && GIsClient));
 }
 
 //
@@ -205,7 +208,7 @@ CORE_API UBOOL appServerScript()
 //
 CORE_API UBOOL appServerCommand()
 {
-	return appServerScript() || GInputCommands>0;
+	return !GOriginalServerScripts && (appServerScript() || GInputCommands>0);
 }
 
 //

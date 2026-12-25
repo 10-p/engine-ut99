@@ -29,7 +29,7 @@ Every default ini a build ships (this pair, `../native/` and `../android/`) open
 
 ```ini
 [ConfigVersion]
-Version=1
+Version=2
 ```
 
 The engine makes a player's `UnrealTournament.ini` and `User.ini` as byte copies of `Default.ini` and `DefUser.ini` on
@@ -54,3 +54,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | Version | What a player on the version before lacks |
 |---------|-------------------------------------------|
 | 1 | The defaults when the number was introduced: a live ini without the section may lack any of them. |
+| 2 | The section `[ufront.Servers]`: `OriginalServerScripts`, `OriginalServerSaves` and `OriginalQueryPasswords`, all False, which is also what an ini without it means. |

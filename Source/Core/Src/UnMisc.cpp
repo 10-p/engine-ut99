@@ -1188,7 +1188,7 @@ CORE_API void appApplyIniOverrides()
 			continue;
 		TCHAR* Value = Eq + 1;
 		*Open = 0; *Close = 0; *Eq = 0;
-		if( !*File || !*Section )
+		if( !*File || !*Section || appIsServersSection(Section) )
 			continue;
 		GConfig->SetString( Section, Key, Value, File );
 		debugf( NAME_Init, TEXT("Ini override: [%s] %s=%s (%s)"), Section, Key, Value, File );
@@ -1579,6 +1579,35 @@ CORE_API const TCHAR* LocalizeGeneral( const ANSICHAR* Key, const TCHAR* Package
 -----------------------------------------------------------------------------*/
 
 //
+// Whether a section of an ini is the one that only its owner changes, in a text editor.
+//
+CORE_API UBOOL appIsServersSection( const TCHAR* Section )
+{
+	return appStricmp( Section, TEXT("ufront.Servers") )==0;
+}
+
+//
+// Read that section. Once, at the start.
+//
+static void ReadServersSection()
+{
+	guard(ReadServersSection);
+	static const struct {const TCHAR* Key; UBOOL* Value;} Keys[] =
+	{
+		{ TEXT("OriginalServerScripts"),   &GOriginalServerScripts   },
+		{ TEXT("OriginalServerSaves"),     &GOriginalServerSaves     },
+		{ TEXT("OriginalQueryPasswords"),  &GOriginalQueryPasswords  },
+	};
+	for( INT i=0; i<ARRAY_COUNT(Keys); i++ )
+	{
+		GConfig->GetBool( TEXT("ufront.Servers"), Keys[i].Key, *Keys[i].Value );
+		if( *Keys[i].Value )
+			debugf( NAME_Init, TEXT("[ufront.Servers] %s=True"), Keys[i].Key );
+	}
+	unguard;
+}
+
+//
 // Whether a setting names a folder of the game or a program for the logs.
 //
 CORE_API UBOOL appIsFolderSetting( const TCHAR* Section, const TCHAR* Key )
@@ -1616,6 +1645,8 @@ static UBOOL IsGameIni( const TCHAR* Filename, UBOOL IsUser )
 CORE_API UBOOL appIsProtectedSetting( const TCHAR* Section, const TCHAR* Key, const TCHAR* Filename )
 {
 	guard(appIsProtectedSetting);
+	if( appIsServersSection( Section ) )
+		return 1;
 	if( !appServerScript() )
 		return 0;
 	return
@@ -1660,6 +1691,8 @@ CORE_API FString appConfigFileName( const TCHAR* Name )
 CORE_API FString appRelaunchParms( const TCHAR* Parms )
 {
 	guard(appRelaunchParms);
+	if( GOriginalServerScripts )
+		return Parms;
 	FString Result;
 	while( *Parms )
 	{
@@ -2186,6 +2219,7 @@ CORE_API void appInit( const TCHAR* InPackage, const TCHAR* InCmdLine, FMalloc* 
 	appStrcpy( GGameInis[1], GUserIni );
 	appMarkConfigVersion( GIni );
 	appMarkConfigVersion( GUserIni );
+	ReadServersSection();
 	appApplyIniOverrides();
 
 	// Language.

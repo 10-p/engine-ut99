@@ -3513,7 +3513,7 @@ void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 	P_FINISH;
 
 	UProperty* Property=FindField<UProperty>( Class, *PropName );
-	if( Property && PropName.Caps().InStr(TEXT("PASSWORD"))!=INDEX_NONE && IsUdpLink(Stack.Object) )
+	if( !GOriginalQueryPasswords && Property && PropName.Caps().InStr(TEXT("PASSWORD"))!=INDEX_NONE && IsUdpLink(Stack.Object) )
 		Property = NULL;
 	if( Property && (Property->GetFlags() & RF_Public) )
 	{

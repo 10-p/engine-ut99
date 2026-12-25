@@ -2711,9 +2711,9 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	check(Filename);
 	DWORD Time=0; clock(Time);
 
-	// A server's level is not saved.
+	// A server's level is not saved, but with OriginalServerSaves.
 	UPackage* Package = Cast<UPackage>( InOuter );
-	if( !GIsEditor && (GIsRemoteClient || (Package && (Package->PackageFlags & PKG_Unsecure))) )
+	if( !GOriginalServerSaves && !GIsEditor && (GIsRemoteClient || (Package && (Package->PackageFlags & PKG_Unsecure))) )
 	{
 		debugf( NAME_Log, TEXT("A server's level is not saved") );
 		return 0;

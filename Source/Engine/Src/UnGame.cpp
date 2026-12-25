@@ -421,7 +421,7 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand(&Str,TEXT("SAVEGAME")) )
 	{
-		if( GLevel && GLevel->GetLevelInfo()->NetMode==NM_Client )
+		if( !GOriginalServerSaves && GLevel && GLevel->GetLevelInfo()->NetMode==NM_Client )
 			Ar.Log( TEXT("A network game is saved at the server") );
 		else if( appIsDigit(Str[0]) )
 			SaveGame( appAtoi(Str) );
