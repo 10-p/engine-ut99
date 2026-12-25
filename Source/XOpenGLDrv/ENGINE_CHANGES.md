@@ -40,6 +40,8 @@ are under `#if ENGINE_VERSION==400`:
 - `SetGamma` substitutes the retail defaults when the config loads zero: brightness 0.5 and `GammaMultiplier` 1.75.
 - DXT1 is uploaded through `glCompressedTexImage2D` with its size computed directly (8 bytes per 4x4 block).
 - `ReadPixels` reads the resolved frame when `UseAA` is on.
+- The engine's shader file cache (`UseShaderCache`) and the bindless, persistent-buffer, shader-storage and indirect-draw
+  paths are OldUnreal's for 227 and 469 and compile out or stay off here; no ini key of theirs exists on this engine.
 - On an OpenGL ES context (`IsES()`; Android) each batch fills the vertex and parameter buffers whole
   (`glBufferData`) and rotates them after every flush, as OldUnreal does on macOS and ARM Linux: those drivers copy
   a buffer, or wait, on a `glBufferSubData` into it while queued draws still read it. The web build keeps the
@@ -66,6 +68,17 @@ context has `GL_EXT_texture_compression_astc_decode_mode`; ETC2 keeps the size b
 sub-block, which shows on dark, low-contrast surfaces. The ASTC encoder (`Src/ASTCEncoder.cpp`) shares a texture of
 256x256 and up among one thread a core, up to 8; it is the slower of the two encoders, most without SIMD (32-bit
 ARM, wasm). `Init` logs the choice (`XOpenGL: no S3TC: DXT1 textures ...`).
+
+## Shader variants
+
+The BSP, mesh and tile shaders are specialized: a surface's texture layers (light map, fog map, detail, macro) and its
+masked, modulated or alpha-blended drawing are compile-time options (`OPT_Has...`, `OPT_Is...`), so a fragment runs no
+code for a layer the surface does not have. Draws of several variants wait in the same vertex and parameter buffers and
+go out together; a translucent draw flushes them first, so the order on the screen holds. The variants most maps use
+are started when the device starts (`StartCommonSpecializations`), all before the first is waited for: a driver with
+compiler threads, or a browser, builds them side by side. Any other variant is built at its first draw. With
+`-UFRONTLOG` every build is logged (`XOpenGL: No compiler messages for DrawComplex Fragment Shader (Options ...)`), else
+only the one each shader starts with.
 
 ## Lightmap filter
 
