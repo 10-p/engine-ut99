@@ -264,8 +264,6 @@ INT UPackageMap::AddLinker( ULinkerLoad* Linker )
 void UPackageMap::Compute()
 {
 	guard(UPackageMap::Compute);
-	{for( INT i=0; i<List.Num(); i++ )
-		check(List(i).Linker);}
 	NameIndices.Empty( FName::GetMaxNames() );
 	NameIndices.Add( FName::GetMaxNames() );
 	{for( INT i=0; i<NameIndices.Num(); i++ )
@@ -278,6 +276,13 @@ void UPackageMap::Compute()
 		FPackageInfo& Info    = List(i);
 		Info.ObjectBase       = MaxObjectIndex;
 		Info.NameBase         = MaxNameIndex;
+		if( !Info.Linker )
+		{
+			// Its loader is gone: the others keep their numbers.
+			MaxObjectIndex   += Info.ObjectCount;
+			MaxNameIndex     += Info.NameCount;
+			continue;
+		}
 		Info.ObjectCount      = Info.Linker->ExportMap.Num();
 		Info.NameCount        = Info.Linker->NameMap.Num();
 		Info.LocalGeneration  = Info.Linker->Summary.Generations.Num();
