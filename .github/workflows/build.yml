@@ -149,9 +149,9 @@ jobs:
           name: ${{ needs.version.outputs.game }}-${{ needs.version.outputs.version }}-${{ matrix.platform }}
           path: out/
           if-no-files-found: error
-          # Seven days keeps the artifact storage under its quota (the default 90 days fills it); the
+          # Two days keep the artifact storage under its quota (the default 90 days fills it); the
           # newest build stays downloadable through the `latest` job at the end of this file.
-          retention-days: 7
+          retention-days: 2
 
   windows:
     name: windows ${{ matrix.platform }} (MinGW-w64 cross, one self-contained .exe)
@@ -220,9 +220,9 @@ jobs:
           name: ${{ needs.version.outputs.game }}-${{ needs.version.outputs.version }}-${{ matrix.platform }}
           path: out/
           if-no-files-found: error
-          # Seven days keeps the artifact storage under its quota (the default 90 days fills it); the
+          # Two days keep the artifact storage under its quota (the default 90 days fills it); the
           # newest build stays downloadable through the `latest` job at the end of this file.
-          retention-days: 7
+          retention-days: 2
 
   web:
     name: web (Emscripten)
@@ -271,7 +271,7 @@ jobs:
           name: ${{ needs.version.outputs.game }}-${{ needs.version.outputs.version }}-web
           path: build-wasm/SDLLaunch/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
   android:
     name: android (release APK, test key)
@@ -347,7 +347,7 @@ jobs:
           name: ${{ needs.version.outputs.game }}-${{ needs.version.outputs.version }}-android-test
           path: out/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
   # ---------------------------------------------------------------------------
   # The rolling "latest" release: the newest build of a tracked branch, kept until
@@ -417,7 +417,7 @@ jobs:
               "Built: $(date -u '+%Y-%m-%d %H:%M UTC')" \
               "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
               "" \
-              "These assets do not expire. The per-push artifacts on the run page do, after 7 days." \
+              "These assets do not expire. The per-push artifacts on the run page do, after 2 days." \
               ""
             python3 vendor/release/package.py notes --version "$VERSION" --glibc-from out/*.tar.gz
           } > "$RUNNER_TEMP/notes.md"
