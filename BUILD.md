@@ -480,7 +480,7 @@ python3 vendor/release/package.py notes --version 1.2.0 --kind release   # the r
 
 ## CI
 
-`.github/workflows/build.yml` runs on every push and pull request. It checks the generated inis (every
+`.github/workflows/build.yml` runs on every push and pull request, and on demand. It checks the generated inis (every
 `tools/dev/sync-*ini.py --check`) and `release/release.json`; builds `native` and `native64` (in an `ubuntu:24.04`
 container), `windows` and `windows64`, `wasm` and the Android APK; checks that each Linux build is one engine binary,
 that each Windows program imports only system DLLs (the exe also `OpenAL32.dll`), that `meta.json` names the commit
