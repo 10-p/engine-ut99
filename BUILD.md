@@ -486,7 +486,7 @@ container), `windows` and `windows64`, `wasm` and the Android APK; checks that e
 that each Windows program imports only system DLLs (the exe also `OpenAL32.dll`), that `meta.json` names the commit
 built and that the APK packages all three ABIs and is signed with the key the job made; and uploads each platform's
 release archive, the APK (`<game>-<version>-android-test.apk`, `assembleRelease` signed with that throwaway key: it
-cannot update an installed release) and the web build for 7 days. The version is `package.py version`'s. A push to
+cannot update an installed release) and the web build for 2 days. The version is `package.py version`'s. A push to
 `main` or `feat/v436-compat` also replaces the branch's rolling release (`latest`, `latest-feat-v436-compat`) with
 those files and the packer's notes. CI does not run the game, and it makes no versioned release.
 
